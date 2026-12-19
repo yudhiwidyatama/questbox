@@ -1,0 +1,90 @@
+// Smoke test: boots src/main.js in Node with a permissive Three.js/DOM/WebAudio mock and
+// runs a whole desktop-demo workout through the real game loop, catching runtime errors
+// (undefined identifiers, bad calls, state-machine bugs). Requires Node >= 22.15.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+
+// ---- universal mock: any property/call/construct returns another mock
+function anything(name = 'mock') {
+  const fn = function () {};
+  const props = new Map();
+  return new Proxy(fn, {
+    get(t, k) {
+      if (k === Symbol.toPrimitive) return () => 0;
+      if (k === 'then') return undefined;
+      if (k === Symbol.iterator) return function* () {};
+      if (!props.has(k)) props.set(k, anything(`${name}.${String(k)}`));
+      return props.get(k);
+    },
+    set(t, k, v) { props.set(k, v); return true; },
+    has(t, k) { return props.has(k); },
+    apply() { return anything(`${name}()`); },
+    construct() { return anything(`new ${name}`); },
+  });
+}
+
+let loop = null;
+const MOCK_THREE = `
+  const A = globalThis.__anything;
+  const handler = { get: (t, k) => k in t ? t[k] : A(String(k)) };
+  export class WebGLRenderer { constructor() { this.xr = A('xr'); this.domElement = A('canvas'); }
+    setAnimationLoop(f) { globalThis.__loop = f; } setPixelRatio() {} setSize() {} render() {} }
+  const ns = new Proxy({ WebGLRenderer }, handler);
+  ${['Scene', 'Color', 'PerspectiveCamera', 'HemisphereLight', 'DirectionalLight', 'Group', 'Mesh', 'CircleGeometry',
+    'MeshStandardMaterial', 'GridHelper', 'CylinderGeometry', 'BoxGeometry', 'MeshBasicMaterial', 'Fog', 'RingGeometry',
+    'SphereGeometry', 'TorusGeometry', 'ConeGeometry', 'Clock', 'Vector3', 'CanvasTexture', 'PlaneGeometry', 'Sprite',
+    'SpriteMaterial', 'BufferGeometry', 'BufferAttribute', 'PointsMaterial', 'Points', 'SRGBColorSpace', 'MathUtils']
+    .map((n) => `export const ${n} = A('${n}');`).join('\n')}
+`;
+
+registerHooks({
+  resolve(spec, ctx, next) {
+    if (spec === 'three') return { url: 'mock:three', shortCircuit: true };
+    return next(spec, ctx);
+  },
+  load(url, ctx, next) {
+    if (url === 'mock:three') return { format: 'module', source: MOCK_THREE, shortCircuit: true };
+    return next(url, ctx);
+  },
+});
+
+test('main.js boots and completes a demo workout', async () => {
+  globalThis.__anything = anything;
+  const store = new Map();
+  globalThis.window = globalThis;
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
+  const elements = {};
+  globalThis.document = {
+    createElement: () => anything('el'),
+    getElementById: (id) => (elements[id] ??= anything(`#${id}`)),
+    addEventListener: () => {},
+    dispatchEvent: () => {},
+    body: anything('body'),
+  };
+  globalThis.CustomEvent = class { constructor(type, o) { this.type = type; this.detail = o?.detail; } };
+  globalThis.AudioContext = function () { return anything('ctx'); };
+  globalThis.innerWidth = 800; globalThis.innerHeight = 600; globalThis.devicePixelRatio = 1;
+  globalThis.addEventListener = () => {};
+  Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
+
+  await import('../src/main.js');
+  const qb = globalThis.questbox;
+  assert.ok(qb && typeof globalThis.__loop === 'function', 'game loop registered');
+
+  qb.state.workoutId = 'warmup';
+  qb.startDemo();
+  assert.equal(qb.state.mode, 'playing');
+  let t = 0;
+  qb.audio.songTime = () => t;
+  qb.audio.stopMusic();
+  const total = qb.state.plan.duration;
+  for (; t <= total + 0.5 && qb.state.mode === 'playing'; t += 1 / 30) globalThis.__loop();
+  assert.equal(qb.state.mode, 'results', 'workout finishes and shows results');
+  assert.equal(qb.state.nextEvent, qb.state.plan.events.length, 'all events spawned');
+  assert.ok(globalThis.__questboxResult, 'result published');
+  assert.ok(JSON.parse(localStorage.getItem('questbox.history')).length === 1, 'history saved');
+  qb.showMenu();
+  assert.equal(qb.state.mode, 'menu');
+  for (let i = 0; i < 10; i++) globalThis.__loop();
+});
