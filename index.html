@@ -55,6 +55,18 @@
     body.paused #paused { display: block; }
     #pc-legend { position: fixed; left: 12px; bottom: 12px; font-size: 13px; color: #b8c4e0; background: rgba(8,12,26,0.7); padding: 8px 12px; border-radius: 10px; display: none; }
     body.in-demo.pc-play #pc-legend { display: block; }
+    .spar-wrap { display: flex; gap: 16px; align-items: center; margin-top: 12px; }
+    .spar-wrap canvas, #learn-canvas { background: #0f1526; border-radius: 14px; }
+    .spar-prompt { font-size: 40px; font-weight: 800; }
+    .spar-prompt.L { color: #4da3ff; } .spar-prompt.R { color: #ff8f3a; }
+    input[type=range] { vertical-align: middle; }
+    .learn-grid { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: start; margin-top: 10px; }
+    .moves { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .moves button { padding: 8px 12px; font-size: 14px; }
+    .moves button.sel { outline: 2px solid #ffe14d; }
+    #learn-title { font-size: 28px; font-weight: 800; margin: 0 0 6px; }
+    #learn-tips li { margin: 4px 0; color: #d4dcf0; }
+    @media (max-width: 640px) { .learn-grid { grid-template-columns: 1fr; } }
   </style>
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
@@ -88,6 +100,19 @@
         </div>
         <div class="row"><button id="jc-calibrate">Calibrate</button><span id="cal-status" class="hint"></span></div>
         <div class="calbar"><i id="cal-progress"></i></div>
+        <div class="row"><button id="jc-spar" class="orange">Sparring tune-up (~25 s)</button><span id="spar-status" class="hint">Measures how hard you punch and sets your personal punch thresholds.</span></div>
+        <div id="spar-box" hidden>
+          <div class="spar-wrap">
+            <canvas id="spar-coach" width="260" height="260"></canvas>
+            <div><div id="spar-prompt" class="spar-prompt">Hold your guard…</div><div id="spar-feedback" class="hint"></div></div>
+          </div>
+          <div class="calbar"><i id="spar-progress"></i></div>
+        </div>
+        <div class="row">
+          <label class="hint">Punch sensitivity <input type="range" id="sens" min="0.6" max="1.8" step="0.05" /> <b id="sens-val"></b></label>
+          <button id="tune-reset" class="alt" style="padding:8px 12px">Reset tuning</button>
+        </div>
+        <p id="last-punch" class="hint"></p>
         <div class="row"><label class="hint"><input type="checkbox" id="strict" /> Strict punch types (jab / hook / uppercut must match – harder)</label></div>
         <p class="hint">Joy-Con moves: punch toward the screen = jab, swing across = hook, punch upward = uppercut. Duck = squat quickly with guard up. Slip = shift your body sideways away from the red wall. Block = hold your guard still. Joy-Cons rumble on hits.</p>
       </div>
@@ -105,6 +130,23 @@
         <button id="pc-back" class="alt">Back</button>
       </div>
     </div>
+    <div class="panel" id="learn-panel" hidden>
+      <h2>Learn the moves</h2>
+      <p class="hint">The coach faces you like a mirror: copy the glove on <b>your</b> side. Blue = your left hand, orange = your right hand (orthodox stance).</p>
+      <div class="moves" id="learn-moves"></div>
+      <div class="learn-grid">
+        <canvas id="learn-canvas" width="300" height="340"></canvas>
+        <div>
+          <p id="learn-title"></p>
+          <p id="learn-what" class="hint"></p>
+          <ul id="learn-tips"></ul>
+          <div class="row">
+            <label class="hint">Speed <input type="range" id="learn-speed" min="0.25" max="1" step="0.05" value="0.5" /></label>
+            <button id="learn-back" class="alt">Back</button>
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="panel" id="main-panel">
       <h1>QUEST<span>BOX</span></h1>
       <p class="lead">Rhythm boxing workout for Meta Quest 3. Punch to the beat, block, duck and slip – burn calories without leaving your living room.</p>
@@ -117,7 +159,9 @@
         <button id="enter-vr">Enter VR Gym</button>
         <button id="open-pc" class="orange">Play on PC (Joy-Con / keyboard)</button>
         <button id="demo" class="alt">Watch demo (auto-play)</button>
+        <button id="open-learn" class="alt">🥊 Learn the moves (coach)</button>
       </div>
+      <div class="row"><label class="hint"><input type="checkbox" id="coach-on" checked /> Show shadow-boxing coach during workouts (mirrors each move on the beat)</label></div>
       <div id="status"></div>
       <details open>
         <summary>How to play</summary>

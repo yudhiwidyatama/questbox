@@ -8,6 +8,8 @@ import { CanvasPanel, roundRect, Popups, Sparks } from './hud.js';
 import * as L from './layout.js';
 import { PCInput } from './pcmode.js';
 import { judgePunch, judgeBody, blockOk, missDue } from './pcjudge.js';
+import { Coach, CoachViewer, LESSONS } from './coach.js';
+import { moveForEvent } from './coachpose.js';
 
 const { SPEED, LOOKAHEAD, DEF_WINDOW, MISS_AFTER } = L;
 const JOYCON_LATENCY = 0.02; // s – typical Bluetooth input delay, subtracted from Joy-Con actions
@@ -128,8 +130,16 @@ const state = {
   result: null,
   pc: false,             // PC browser mode (Joy-Con or keyboard), no XR
   actions: [],           // queued PC actions with song time `t`
+  coachOn: localStorage.getItem('questbox.coach') !== '0',
 };
 const pc = new PCInput();
+
+// Shadow-boxing coach: stands off to the side and mirrors every upcoming move on the beat.
+const arenaCoach = new Coach();
+arenaCoach.group.position.set(1.25, 0, -3.0);
+arenaCoach.group.rotation.y = Math.atan2(-1.25, 3.0); // turn to face the player
+arenaCoach.group.visible = false;
+stage.add(arenaCoach.group);
 
 // ---------------------------------------------------------------- gloves
 const gloveGeo = new THREE.SphereGeometry(1, 20, 14);
@@ -315,6 +325,8 @@ function spawn(ev) {
   group.position.copy(base);
   stage.add(group);
   state.objects.push({ ev, group, base, resolved: false, success: false, hinted: false });
+  // the coach demonstrates the move so its impact lands on the same beat
+  if (state.coachOn) arenaCoach.schedule(moveForEvent(ev), ev.time, Math.max(1, 0.55 / state.plan.beat));
 }
 
 function removeObj(o) {
@@ -556,6 +568,7 @@ function startWorkout(id) {
   if (state.pc) setupPCView(); else calibrate();
   clearObjects();
   scorer.reset();
+  arenaCoach.clear();
   state.actions = [];
   state.paused = false;
   pc.active = state.pc;
@@ -684,6 +697,8 @@ function frame() {
     if (state.demo) updateDemo(t, dt);
     if (state.pc) updatePCVisuals(t);
   }
+  arenaCoach.group.visible = state.coachOn && state.mode === 'playing';
+  if (arenaCoach.group.visible) arenaCoach.update(t);
   updateHead();
   updateGloves(dt);
   if (state.mode === 'menu' || state.mode === 'results') checkPads(clock.elapsedTime);
@@ -838,6 +853,12 @@ function initDom() {
   vrBtn.addEventListener('click', guard(() => enterXR('vr')));
   demoBtn.addEventListener('click', () => { document.body.classList.add('in-demo'); startDemo(); });
   $('exit-demo')?.addEventListener('click', () => exitPlay());
+  const coachOn = $('coach-on');
+  if (coachOn) {
+    coachOn.checked = state.coachOn;
+    coachOn.addEventListener('change', () => { state.coachOn = coachOn.checked; localStorage.setItem('questbox.coach', state.coachOn ? '1' : '0'); });
+  }
+  initLearnDom();
   document.addEventListener('questbox:results', () => {
     if (state.demo) setTimeout(() => { if (state.mode === 'results' && state.demo) exitPlay(); }, 6000);
     if (state.pc) document.body.classList.add('show-results');
@@ -870,7 +891,11 @@ function initPCDom() {
     pc.reconnectGranted().then(refresh).catch(() => {});
     refresh();
   });
-  $('pc-back').addEventListener('click', () => { pc.cancelCalibration(); show(setup, false); show(main, true); });
+  $('pc-back').addEventListener('click', () => {
+    pc.cancelCalibration();
+    if (pc.sparring) { pc.cancelSparring(); $('jc-spar').textContent = 'Sparring tune-up (~25 s)'; show($('spar-box'), false); }
+    show(setup, false); show(main, true);
+  });
   $('pc-joycon').addEventListener('click', () => { pc.setMode('joycon'); show(jcSec, true); show(kbSec, false); refresh(); });
   $('pc-keyboard').addEventListener('click', () => { pc.setMode('keyboard'); show(kbSec, true); show(jcSec, false); refresh(); });
   $('pc-joycon').disabled = !pc.hidSupported;
@@ -888,6 +913,63 @@ function initPCDom() {
   $('res-again').addEventListener('click', () => { document.body.classList.remove('show-results'); startWorkout(state.workoutId); });
   $('res-menu').addEventListener('click', () => { exitPlay(); });
 
+  // ---- sparring tune-up: coach shows each punch, we measure how hard you really punch
+  const sparBtn = $('jc-spar'), sparBox = $('spar-box'), sparStatus = $('spar-status');
+  const sparPrompt = $('spar-prompt'), sparFb = $('spar-feedback');
+  let sparViewer = null;
+  const KIND_NAME = { jab: 'JAB', hook: 'HOOK', uppercut: 'UPPERCUT' };
+  const refreshSpar = () => { if (sparBtn) sparBtn.disabled = !(pc.bothConnected && pc.calibrated) || !!pc.calibrator; };
+  sparBtn?.addEventListener('click', () => {
+    if (pc.sparring) { pc.cancelSparring(); sparBtn.textContent = 'Sparring tune-up (~25 s)'; show(sparBox, false); return; }
+    try { pc.startSparring(); } catch (e) { sparStatus.textContent = e.message; return; }
+    sparBtn.textContent = 'Stop sparring';
+    show(sparBox, true);
+    sparPrompt.textContent = 'Hold your guard still…'; sparPrompt.className = 'spar-prompt';
+    sparFb.textContent = 'Then throw each punch the coach shows, at your normal workout effort.';
+    if (!sparViewer) { try { sparViewer = new CoachViewer($('spar-coach')); } catch { sparViewer = null; } }
+    sparViewer?.loop('guard', 1);
+  });
+  pc.addEventListener('sparprompt', (e) => {
+    const p = e.detail;
+    const name = moveForEvent({ type: 'punch', hand: p.hand, kind: p.kind });
+    sparPrompt.textContent = `${p.hand === 'L' ? 'LEFT' : 'RIGHT'} ${KIND_NAME[p.kind] || p.kind}`;
+    sparPrompt.className = `spar-prompt ${p.hand}`;
+    sparFb.textContent = '';
+    audio.ui?.();
+    sparViewer?.demo(name, 1.4);
+  });
+  pc.addEventListener('sparhit', (e) => {
+    const { punch, kindOk } = e.detail;
+    sparFb.textContent = `✔ ${punch.peak.toFixed(2)} g · ${punch.speed.toFixed(1)} m/s${kindOk ? '' : ` (read as ${punch.kind || 'unclear'})`}`;
+  });
+  pc.addEventListener('sparred', (e) => {
+    const r = e.detail;
+    sparBtn.textContent = 'Sparring tune-up (~25 s)';
+    sparViewer?.stop();
+    show(sparBox, false);
+    if (!r.tuning) {
+      sparStatus.textContent = `Only ${r.detected}/${r.total} punches registered – not enough to tune. Try again with a little more snap, or raise the sensitivity slider.`;
+    } else {
+      const kindPct = r.detected ? Math.round(r.kindCorrect / r.detected * 100) : 0;
+      sparStatus.textContent = `Tuned ✔ ${r.detected}/${r.total} punches · typical ${r.medianPeak.toFixed(2)} g · start threshold now ${r.tuning.punchOnset.toFixed(2)} g`
+        + ` · punch type recognised ${kindPct}%${kindPct >= 85 ? ' – you could switch on "strict punch type".' : ''}`;
+    }
+    refreshSpar();
+  });
+
+  // ---- sensitivity slider + reset
+  const sens = $('sens'), sensVal = $('sens-val');
+  if (sens) {
+    sens.value = String(pc.sensitivity);
+    const label = () => { sensVal.textContent = `${Number(sens.value).toFixed(2)}× (start ${pc.tuning.punchOnset.toFixed(2)} g)`; };
+    sens.addEventListener('input', () => { pc.setSensitivity(Number(sens.value)); label(); });
+    label();
+    $('tune-reset')?.addEventListener('click', () => { pc.resetTuning(); pc.setSensitivity(1); sens.value = '1'; label(); sparStatus.textContent = 'Personal tuning cleared – using defaults.'; });
+  }
+  pc.addEventListener('status', refreshSpar);
+  pc.addEventListener('calibrated', refreshSpar);
+  refreshSpar();
+
   // live meters + calibration progress (driven from the render loop, ~10 Hz)
   let lastTick = 0;
   pcSetupTick = () => {
@@ -901,7 +983,53 @@ function initPCDom() {
       calStatus.textContent = pc.calibrator.message;
       $('cal-progress').style.width = `${Math.round(pc.calibrator.progress * 100)}%`;
     } else $('cal-progress').style.width = pc.calibrated ? '100%' : '0%';
+    const ss = pc.sparState;
+    if (ss && $('spar-progress')) $('spar-progress').style.width = `${Math.round(ss.progress * 100)}%`;
+    const lp = pc.lastPunch, lpEl = $('last-punch');
+    if (lpEl) lpEl.textContent = lp ? `Last punch: ${lp.hand === 'L' ? 'left' : 'right'} ${lp.kind || '(type unclear)'} · peak ${lp.peak.toFixed(2)} g · ${lp.speed.toFixed(1)} m/s`
+      + ` · needs ≥ ${pc.tuning.punchOnset.toFixed(2)} g` : 'Throw a punch to see its strength here.';
   };
+}
+
+// ---------------------------------------------------------------- Learn the moves (coach)
+function initLearnDom() {
+  const panel = $('learn-panel'), main = $('main-panel');
+  if (!panel || !$('open-learn')) return;
+  let viewer = null;
+  let current = LESSONS[0];
+  const speed = $('learn-speed');
+  const select = (lesson) => {
+    current = lesson;
+    $('learn-title').textContent = lesson.title;
+    $('learn-what').textContent = lesson.what;
+    const ul = $('learn-tips');
+    ul.innerHTML = '';
+    for (const tip of lesson.tips) { const li = document.createElement('li'); li.textContent = tip; ul.appendChild(li); }
+    for (const b of $('learn-moves').children) b.classList.toggle('sel', b.dataset.id === lesson.id);
+    viewer?.loop(lesson.id, Number(speed.value));
+  };
+  const moves = $('learn-moves');
+  for (const l of LESSONS) {
+    const b = document.createElement('button');
+    b.className = 'alt'; b.dataset.id = l.id; b.textContent = l.title;
+    b.addEventListener('click', () => select(l));
+    moves.appendChild(b);
+  }
+  // mirror-image variants for the one-sided lessons
+  for (const [id, title] of [['uppercut-R', 'Rear uppercut'], ['slip-L', 'Slip (other side)']]) {
+    const base = LESSONS.find((l) => l.id.split('-')[0] === id.split('-')[0]);
+    const b = document.createElement('button');
+    b.className = 'alt'; b.dataset.id = id; b.textContent = title;
+    b.addEventListener('click', () => select({ ...base, id, title }));
+    moves.appendChild(b);
+  }
+  speed.addEventListener('input', () => viewer?.loop(current.id, Number(speed.value)));
+  $('open-learn').addEventListener('click', () => {
+    main.hidden = true; panel.hidden = false;
+    if (!viewer) { try { viewer = new CoachViewer($('learn-canvas')); } catch { viewer = null; } }
+    select(current);
+  });
+  $('learn-back').addEventListener('click', () => { viewer?.stop(); panel.hidden = true; main.hidden = false; });
 }
 let pcSetupTick = null;
 setVisible('idle');
