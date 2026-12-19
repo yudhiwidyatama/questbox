@@ -6,8 +6,12 @@ import { Scorer, caloriesBurned, grade } from './scoring.js';
 import { AudioEngine } from './audio.js';
 import { CanvasPanel, roundRect, Popups, Sparks } from './hud.js';
 import * as L from './layout.js';
+import { PCInput } from './pcmode.js';
+import { judgePunch, judgeBody, blockOk, missDue } from './pcjudge.js';
 
 const { SPEED, LOOKAHEAD, DEF_WINDOW, MISS_AFTER } = L;
+const JOYCON_LATENCY = 0.02; // s – typical Bluetooth input delay, subtracted from Joy-Con actions
+const KIND_LABEL = { jab: 'JAB', hook: 'HOOK', uppercut: 'UPPERCUT' };
 
 // ---------------------------------------------------------------- constants
 const COLORS = { L: 0x2f8bff, R: 0xff7a1a, block: 0xb05cff, danger: 0xff2a4a };
@@ -122,7 +126,10 @@ const state = {
   menuArmedAt: 0,
   paused: false,
   result: null,
+  pc: false,             // PC browser mode (Joy-Con or keyboard), no XR
+  actions: [],           // queued PC actions with song time `t`
 };
+const pc = new PCInput();
 
 // ---------------------------------------------------------------- gloves
 const gloveGeo = new THREE.SphereGeometry(1, 20, 14);
@@ -169,6 +176,7 @@ demoGloves.L.visible = demoGloves.R.visible = false;
 stage.add(demoGloves.L, demoGloves.R);
 
 function haptic(hand, intensity, ms) {
+  if (state.pc) { pc.rumble(hand, intensity * 0.8, ms); return; }
   const src = gloves[hand].source;
   try { src?.gamepad?.hapticActuators?.[0]?.pulse?.(intensity, ms); } catch { /* ignore */ }
 }
@@ -250,7 +258,7 @@ function setVisible(mode) {
   const menu = mode === 'menu', play = mode === 'playing', res = mode === 'results';
   titlePanel.mesh.visible = menu;
   menuPads.forEach((p) => { p.panel.mesh.visible = menu; });
-  resultPads.forEach((p) => { p.panel.mesh.visible = res; });
+  resultPads.forEach((p) => { p.panel.mesh.visible = res && !state.pc; });
   resultsPanel.mesh.visible = res;
   hud.mesh.visible = play;
   banner.mesh.visible = false;
@@ -310,6 +318,7 @@ function spawn(ev) {
 }
 
 function removeObj(o) {
+  o.removed = true;
   stage.remove(o.group);
 }
 
@@ -376,7 +385,7 @@ function updateObjects(t) {
         else if (dtBeat > DEF_WINDOW[1]) onMiss(o, ev.type === 'block' ? 'GUARD UP!' : 'OUCH!');
       }
     }
-    const gone = o.group.parent !== stage || o.group.position.z > 1.5;
+    const gone = o.removed || o.group.position.z > 1.5;
     if (gone) removeObj(o); else keep.push(o);
   }
   state.objects = keep;
@@ -386,6 +395,91 @@ function clearObjects() {
   state.objects.forEach(removeObj);
   state.objects = [];
 }
+
+// ---------------------------------------------------------------- PC mode (Joy-Con / keyboard)
+// No hand positions on PC: actions are judged by timing (see pcjudge.js).
+const pcAnim = { L: { t0: -9, target: new THREE.Vector3() }, R: { t0: -9, target: new THREE.Vector3() } };
+const bodyAnim = { t0: -9, type: null, dir: null };
+const pcCamBase = new THREE.Vector3();
+
+function defaultPunchTarget(hand, kind) {
+  return punchPos({ type: 'punch', hand, kind }).setZ(hitZ({ type: 'punch' }));
+}
+
+function animatePunch(hand, target) {
+  pcAnim[hand].t0 = clock.elapsedTime;
+  pcAnim[hand].target.copy(target);
+}
+
+function updateObjectsPC(t) {
+  const plan = state.plan;
+  while (state.nextEvent < plan.events.length && plan.events[state.nextEvent].time - t <= LOOKAHEAD) {
+    spawn(plan.events[state.nextEvent++]);
+  }
+  const tNow = audio.songTimeAtPerf(performance.now());
+  for (const a of state.actions.splice(0)) {
+    if (a.type === 'punch') {
+      const r = judgePunch(state.objects, a, { strictKind: a.source === 'keyboard' || pc.strictKind });
+      animatePunch(a.hand, r.result === 'hit' ? r.obj.group.position : defaultPunchTarget(a.hand, a.kind));
+      if (r.result === 'hit') onSuccess(r.obj, { speed: a.speed, timingError: r.dt }, a.hand);
+      else if (r.obj && !r.obj.hinted) {
+        r.obj.hinted = true;
+        if (r.result === 'wrong-kind') feedback(`${KIND_LABEL[r.obj.ev.kind]}!`, '#ffffff', r.obj.group.position);
+        else feedback(r.obj.ev.hand === 'L' ? 'LEFT HAND' : 'RIGHT HAND', CSS[r.obj.ev.hand], r.obj.group.position);
+      }
+    } else {
+      bodyAnim.t0 = clock.elapsedTime; bodyAnim.type = a.type; bodyAnim.dir = a.dir;
+      const r = judgeBody(state.objects, a);
+      if (r.result === 'hit') onSuccess(r.obj, {}, 'L');
+      else if (r.result === 'wrong-side' && !r.obj.hinted) { r.obj.hinted = true; feedback('OTHER WAY!', CSS.bad, new THREE.Vector3(0, state.height - 0.3, -0.8)); }
+    }
+  }
+  const held = pc.guardHeldFor(performance.now());
+  const keep = [];
+  for (const o of state.objects) {
+    o.group.position.z = o.base.z + SPEED * (t - o.ev.time);
+    if (!o.resolved) {
+      if (o.ev.type === 'block' && blockOk(o.ev, tNow, held)) onSuccess(o, {}, 'L');
+      else if (missDue(o.ev, tNow)) onMiss(o, o.ev.type === 'punch' ? 'MISS' : o.ev.type === 'block' ? 'GUARD UP!' : 'OUCH!');
+    }
+    if (o.removed || o.group.position.z > 1.5) removeObj(o); else keep.push(o);
+  }
+  state.objects = keep;
+}
+
+/** Animate the on-screen gloves and camera from PC actions. */
+function updatePCVisuals(t) {
+  const H = state.height;
+  const now = clock.elapsedTime;
+  const blockNear = state.objects.some((o) => o.ev.type === 'block' && !o.resolved && Math.abs(t - o.ev.time) < 0.35);
+  const guarding = pc.guardHeldFor(performance.now()) > 0.05;
+  for (const hand of ['L', 'R']) {
+    const g = demoGloves[hand];
+    const rest = blockNear && guarding ? new THREE.Vector3(hand === 'L' ? -0.08 : 0.08, H - 0.08, -0.3) : guardPos(hand);
+    const p = (now - pcAnim[hand].t0) / 0.24;
+    if (p >= 0 && p < 1) {
+      const k = p < 0.35 ? Math.sin((p / 0.35) * Math.PI / 2) : 1 - (p - 0.35) / 0.65;
+      g.position.copy(rest).lerp(pcAnim[hand].target, k);
+    } else g.position.lerp(rest, 0.3);
+  }
+  const bp = (now - bodyAnim.t0) / 0.6;
+  const bump = bp >= 0 && bp < 1 ? Math.sin(bp * Math.PI) : 0;
+  camera.position.copy(pcCamBase);
+  if (bodyAnim.type === 'duck') camera.position.y -= 0.28 * bump;
+  if (bodyAnim.type === 'lean') camera.position.x += (bodyAnim.dir === 'R' ? 0.25 : -0.25) * bump;
+}
+
+pc.addEventListener('action', (e) => {
+  if (!state.pc || state.mode !== 'playing' || state.paused) return;
+  const a = e.detail;
+  const t = audio.songTimeAtPerf(a.perf) - (a.source === 'joycon' ? JOYCON_LATENCY : 0);
+  state.actions.push({ ...a, t });
+});
+pc.addEventListener('pause', () => {
+  if (!state.pc || state.mode !== 'playing') return;
+  setPaused(!state.paused);
+  document.body.classList.toggle('paused', state.paused);
+});
 
 // ---------------------------------------------------------------- HUD
 const fmt = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
@@ -459,9 +553,13 @@ function showMenu() {
 function startWorkout(id) {
   state.workoutId = id;
   localStorage.setItem('questbox.workout', id);
-  calibrate();
+  if (state.pc) setupPCView(); else calibrate();
   clearObjects();
   scorer.reset();
+  state.actions = [];
+  state.paused = false;
+  pc.active = state.pc;
+  document.body.classList.remove('paused');
   state.plan = generateWorkout(id, Date.now() % 100000);
   state.nextEvent = 0;
   state.speedSum = 0; state.speedSamples = 0;
@@ -474,6 +572,7 @@ function startWorkout(id) {
 
 function finishWorkout() {
   audio.stopMusic();
+  pc.active = false;
   audio.say('Workout complete. Great job!');
   clearObjects();
   const w = WORKOUTS[state.workoutId];
@@ -583,18 +682,20 @@ function frame() {
   if (state.mode === 'playing') {
     t = audio.songTime();
     if (state.demo) updateDemo(t, dt);
+    if (state.pc) updatePCVisuals(t);
   }
   updateHead();
   updateGloves(dt);
   if (state.mode === 'menu' || state.mode === 'results') checkPads(clock.elapsedTime);
   if (state.mode === 'playing' && !state.paused) {
-    updateObjects(t);
+    if (state.pc) updateObjectsPC(t); else updateObjects(t);
     updateRounds(t);
     drawHud(t);
     if (t >= state.plan.duration) finishWorkout();
   }
   popups.update(dt);
   sparks.update(dt);
+  pcSetupTick?.();
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(frame);
@@ -615,6 +716,7 @@ async function enterXR(kind) {
   });
   state.xrMode = kind;
   state.demo = false;
+  state.pc = false;
   demoGloves.L.visible = demoGloves.R.visible = false;
   env.visible = kind !== 'ar';
   scene.background = kind === 'ar' ? null : BG;
@@ -640,6 +742,7 @@ function startDemo() {
   audio.init();
   audio.resume();
   state.demo = true;
+  state.pc = false;
   state.xrMode = 'demo';
   demoGloves.L.visible = demoGloves.R.visible = true;
   camera.position.set(0, 1.6, 0);
@@ -649,10 +752,46 @@ function startDemo() {
   startWorkout(state.workoutId);
 }
 
-// expose for automation / debugging
-window.questbox = { state, scorer, startDemo, startWorkout, showMenu, setPaused, audio };
+/** Fixed third-person view for PC play. */
+function setupPCView() {
+  stage.position.set(0, 0, 0);
+  stage.rotation.set(0, 0, 0);
+  stage.updateMatrixWorld(true);
+  state.height = 1.6;
+  layoutUI();
+  pcCamBase.set(0, state.height + 0.2, 1.1);
+  camera.position.copy(pcCamBase);
+  camera.lookAt(0, state.height - 0.25, -2);
+  camera.updateMatrixWorld(true);
+}
 
-document.addEventListener('visibilitychange', () => { if (state.demo && state.mode === 'playing') setPaused(document.hidden); });
+function startPC() {
+  audio.init();
+  audio.resume();
+  state.pc = true;
+  state.demo = false;
+  state.xrMode = 'pc';
+  demoGloves.L.visible = demoGloves.R.visible = true;
+  startWorkout(state.workoutId);
+}
+
+function exitPlay() {
+  audio.stopMusic(); clearObjects();
+  state.mode = 'idle'; state.demo = false; state.pc = false; pc.active = false;
+  setPaused(false);
+  setVisible('idle'); demoGloves.L.visible = demoGloves.R.visible = false;
+  camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0);
+  document.body.classList.remove('in-demo', 'paused', 'show-results', 'pc-play');
+}
+
+// expose for automation / debugging
+window.questbox = { state, scorer, startDemo, startPC, startWorkout, showMenu, setPaused, exitPlay, audio, pc };
+
+document.addEventListener('visibilitychange', () => {
+  if (state.mode !== 'playing') return;
+  if (state.demo) setPaused(document.hidden);
+  else if (state.pc && document.hidden) { setPaused(true); document.body.classList.add('paused'); } // resume with Esc/P/+
+});
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -689,7 +828,7 @@ function initDom() {
     navigator.xr.isSessionSupported('immersive-ar').then((ok) => { arBtn.disabled = !ok; }).catch(() => {});
     navigator.xr.isSessionSupported('immersive-vr').then((ok) => {
       vrBtn.disabled = !ok;
-      if (!ok) msg.textContent = 'WebXR VR not available here – open this page in the Meta Quest Browser. Try the desktop demo meanwhile.';
+      if (!ok) msg.textContent = 'WebXR VR not available here – open this page in the Meta Quest Browser, or use "Play on PC" with Joy-Cons or the keyboard.';
     }).catch(() => {});
   } else {
     msg.textContent = window.isSecureContext ? 'WebXR not supported in this browser – open in the Meta Quest Browser.' : 'WebXR requires HTTPS (or localhost).';
@@ -698,14 +837,72 @@ function initDom() {
   arBtn.addEventListener('click', guard(() => enterXR('ar')));
   vrBtn.addEventListener('click', guard(() => enterXR('vr')));
   demoBtn.addEventListener('click', () => { document.body.classList.add('in-demo'); startDemo(); });
-  $('exit-demo')?.addEventListener('click', () => {
-    audio.stopMusic(); clearObjects(); state.mode = 'idle'; state.demo = false;
-    setVisible('idle'); demoGloves.L.visible = demoGloves.R.visible = false;
-    document.body.classList.remove('in-demo');
-  });
+  $('exit-demo')?.addEventListener('click', () => exitPlay());
   document.addEventListener('questbox:results', () => {
-    if (state.demo) setTimeout(() => { if (state.mode === 'results' && state.demo) $('exit-demo')?.click(); }, 6000);
+    if (state.demo) setTimeout(() => { if (state.mode === 'results' && state.demo) exitPlay(); }, 6000);
+    if (state.pc) document.body.classList.add('show-results');
   });
+  initPCDom();
 }
+
+// ---------------------------------------------------------------- PC setup screen
+function initPCDom() {
+  const setup = $('pc-setup');
+  if (!setup) return;
+  const show = (el, on) => { if (el) el.hidden = !on; };
+  const main = $('main-panel');
+  const jcSec = $('jc-section'), kbSec = $('kb-section');
+  const startBtn = $('pc-start'), jcStatus = $('jc-status'), calStatus = $('cal-status');
+  const calBtn = $('jc-calibrate'), connectBtn = $('jc-connect'), strict = $('strict');
+
+  function refresh() {
+    const dev = (s) => pc.devices[s] ? `${s} ✔ (battery ${pc.devices[s].battery}/8)` : `${s} – not connected`;
+    jcStatus.textContent = `${dev('L')} · ${dev('R')}`;
+    calBtn.disabled = !pc.bothConnected;
+    if (!pc.calibrator) calStatus.textContent = pc.calibrated ? 'Calibrated ✔ (recalibrate if you change grip)' : 'Not calibrated yet';
+    startBtn.disabled = !pc.ready;
+  }
+
+  $('open-pc').addEventListener('click', () => {
+    audio.init();
+    show(main, false); show(setup, true);
+    if (!pc.hidSupported) $('jc-unsupported').hidden = false;
+    pc.reconnectGranted().then(refresh).catch(() => {});
+    refresh();
+  });
+  $('pc-back').addEventListener('click', () => { pc.cancelCalibration(); show(setup, false); show(main, true); });
+  $('pc-joycon').addEventListener('click', () => { pc.setMode('joycon'); show(jcSec, true); show(kbSec, false); refresh(); });
+  $('pc-keyboard').addEventListener('click', () => { pc.setMode('keyboard'); show(kbSec, true); show(jcSec, false); refresh(); });
+  $('pc-joycon').disabled = !pc.hidSupported;
+  connectBtn.addEventListener('click', () => pc.connect().then(refresh).catch((e) => { jcStatus.textContent = `Could not connect: ${e.message}`; }));
+  calBtn.addEventListener('click', () => { pc.startCalibration(); refresh(); });
+  strict.checked = pc.strictKind;
+  strict.addEventListener('change', () => { pc.strictKind = strict.checked; localStorage.setItem('questbox.strictKind', strict.checked ? '1' : '0'); });
+  pc.addEventListener('status', refresh);
+  pc.addEventListener('calibrated', refresh);
+  startBtn.addEventListener('click', () => {
+    if (!pc.ready) return;
+    document.body.classList.add('in-demo', 'pc-play');
+    startPC();
+  });
+  $('res-again').addEventListener('click', () => { document.body.classList.remove('show-results'); startWorkout(state.workoutId); });
+  $('res-menu').addEventListener('click', () => { exitPlay(); });
+
+  // live meters + calibration progress (driven from the render loop, ~10 Hz)
+  let lastTick = 0;
+  pcSetupTick = () => {
+    if (setup.hidden || performance.now() - lastTick < 100) return;
+    lastTick = performance.now();
+    for (const s of ['L', 'R']) {
+      const m = $(`meter-${s}`);
+      if (m) m.style.width = `${Math.min(100, pc.level(s) / 4 * 100)}%`;
+    }
+    if (pc.calibrator) {
+      calStatus.textContent = pc.calibrator.message;
+      $('cal-progress').style.width = `${Math.round(pc.calibrator.progress * 100)}%`;
+    } else $('cal-progress').style.width = pc.calibrated ? '100%' : '0%';
+  };
+}
+let pcSetupTick = null;
 setVisible('idle');
 initDom();

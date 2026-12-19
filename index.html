@@ -37,6 +37,24 @@
     body.in-xr #overlay, body.in-demo #overlay { display: none; }
     #exit-demo { position: fixed; top: 12px; right: 12px; display: none; z-index: 5; }
     body.in-demo #exit-demo { display: block; }
+    [hidden] { display: none !important; }
+    h2 { margin: 0 0 6px; }
+    .hint { color: #9fb0d6; font-size: 14px; }
+    .meters { display: flex; gap: 18px; margin-top: 10px; color: #b8c4e0; }
+    .meter, .calbar { display: inline-block; width: 160px; height: 10px; background: #141b2e; border-radius: 6px; overflow: hidden; vertical-align: middle; }
+    .calbar { width: 100%; margin-top: 8px; }
+    .meter i, .calbar i { display: block; height: 100%; width: 0; background: var(--orange); transition: width 0.1s; }
+    .calbar i { background: #7dff8a; }
+    table.keys { border-collapse: collapse; margin-top: 8px; }
+    table.keys td { padding: 4px 10px; border-bottom: 1px solid #26324f; }
+    kbd { background: #26324f; border-radius: 6px; padding: 2px 8px; font-weight: 700; }
+    #pc-results, #paused { position: fixed; left: 50%; transform: translateX(-50%); z-index: 6; display: none; }
+    #pc-results { bottom: 24px; gap: 10px; }
+    body.show-results #pc-results { display: flex; }
+    #paused { top: 40%; font-size: 48px; font-weight: 800; background: rgba(8,12,26,0.8); padding: 16px 32px; border-radius: 16px; }
+    body.paused #paused { display: block; }
+    #pc-legend { position: fixed; left: 12px; bottom: 12px; font-size: 13px; color: #b8c4e0; background: rgba(8,12,26,0.7); padding: 8px 12px; border-radius: 10px; display: none; }
+    body.in-demo.pc-play #pc-legend { display: block; }
   </style>
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
@@ -44,9 +62,50 @@
 </head>
 <body>
   <div id="app"></div>
-  <button id="exit-demo" class="alt">Exit demo</button>
+  <button id="exit-demo" class="alt">Exit</button>
+  <div id="paused">PAUSED</div>
+  <div id="pc-results"><button id="res-again" class="orange">Again</button><button id="res-menu" class="alt">Menu</button></div>
+  <div id="pc-legend">Esc / P / Joy-Con +/− : pause</div>
   <div id="overlay">
-    <div class="panel">
+    <div class="panel" id="pc-setup" hidden>
+      <h2>PC mode</h2>
+      <p class="hint">No VR headset? Box in front of your laptop or PC with Nintendo Joy-Cons (motion controls) or the keyboard. Selected workout and body weight from the previous screen are used.</p>
+      <div class="row">
+        <button id="pc-joycon" class="orange">Use Joy-Cons</button>
+        <button id="pc-keyboard" class="alt">Use keyboard</button>
+      </div>
+      <p id="jc-unsupported" class="hint" hidden>⚠ Joy-Cons need WebHID: use desktop Chrome, Edge or Opera (not Firefox/Safari).</p>
+      <div id="jc-section" hidden>
+        <ol class="hint">
+          <li>Pair both Joy-Cons with your computer's Bluetooth (hold the small sync button on the rail until the lights run).</li>
+          <li>Click <b>Connect Joy-Cons</b> and pick a Joy-Con in the browser dialog. Repeat for the other one.</li>
+          <li>Hold one Joy-Con in each hand like a fist (wrist straps recommended!) and click <b>Calibrate</b>.</li>
+        </ol>
+        <div class="row"><button id="jc-connect">Connect Joy-Cons</button><span id="jc-status" class="hint"></span></div>
+        <div class="meters">
+          <div>L <span class="meter"><i id="meter-L"></i></span></div>
+          <div>R <span class="meter"><i id="meter-R"></i></span></div>
+        </div>
+        <div class="row"><button id="jc-calibrate">Calibrate</button><span id="cal-status" class="hint"></span></div>
+        <div class="calbar"><i id="cal-progress"></i></div>
+        <div class="row"><label class="hint"><input type="checkbox" id="strict" /> Strict punch types (jab / hook / uppercut must match – harder)</label></div>
+        <p class="hint">Joy-Con moves: punch toward the screen = jab, swing across = hook, punch upward = uppercut. Duck = squat quickly with guard up. Slip = shift your body sideways away from the red wall. Block = hold your guard still. Joy-Cons rumble on hits.</p>
+      </div>
+      <div id="kb-section" hidden>
+        <table class="keys">
+          <tr><td>Left jab / hook / uppercut</td><td><kbd>F</kbd> <kbd>D</kbd> <kbd>S</kbd></td></tr>
+          <tr><td>Right jab / hook / uppercut</td><td><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></td></tr>
+          <tr><td>Block (hold)</td><td><kbd>Space</kbd></td></tr>
+          <tr><td>Duck / slip left / slip right</td><td><kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd></td></tr>
+          <tr><td>Pause</td><td><kbd>Esc</kbd> or <kbd>P</kbd></td></tr>
+        </table>
+      </div>
+      <div class="row">
+        <button id="pc-start" class="orange" disabled>Start workout</button>
+        <button id="pc-back" class="alt">Back</button>
+      </div>
+    </div>
+    <div class="panel" id="main-panel">
       <h1>QUEST<span>BOX</span></h1>
       <p class="lead">Rhythm boxing workout for Meta Quest 3. Punch to the beat, block, duck and slip – burn calories without leaving your living room.</p>
       <div id="workouts"></div>
@@ -56,7 +115,8 @@
       <div class="row">
         <button id="enter-ar" class="orange">Enter Mixed Reality</button>
         <button id="enter-vr">Enter VR Gym</button>
-        <button id="demo" class="alt">Desktop demo (auto-play)</button>
+        <button id="open-pc" class="orange">Play on PC (Joy-Con / keyboard)</button>
+        <button id="demo" class="alt">Watch demo (auto-play)</button>
       </div>
       <div id="status"></div>
       <details open>

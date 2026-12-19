@@ -40,6 +40,18 @@ export class AudioEngine {
   songTime() { return this.now - this.startAt; }
 
   /**
+   * Song time the player was *hearing* at performance.now() == perfMs.
+   * Uses getOutputTimestamp() so audio output latency is compensated.
+   */
+  songTimeAtPerf(perfMs) {
+    const ts = this.ctx?.getOutputTimestamp?.();
+    if (ts && typeof ts.contextTime === 'number' && typeof ts.performanceTime === 'number' && ts.performanceTime > 0) {
+      return ts.contextTime + (perfMs - ts.performanceTime) / 1000 - this.startAt;
+    }
+    return this.songTime() - (performance.now() - perfMs) / 1000 - (this.ctx?.outputLatency || this.ctx?.baseLatency || 0);
+  }
+
+  /**
    * Start the beat. `restFn(songTime)` returns true during rest rounds (softer music).
    * Song time 0 is `delay` seconds from now.
    */
