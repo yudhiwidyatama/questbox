@@ -4,6 +4,8 @@ A rhythm-boxing fitness game for **Meta Quest 3**, inspired by **BOXVR / FitXR B
 Built with **WebXR + Three.js**, so it runs right in the **Meta Quest Browser**: no Unity build,
 no sideloading, no store submission.
 
+![modes](https://img.shields.io/badge/Quest%203-Mixed%20Reality%20%7C%20VR-3a6cff) ![tech](https://img.shields.io/badge/WebXR-Three.js%20r170-ff8f3a)
+
 ## Gameplay
 
 | You see | Do this |
@@ -48,6 +50,55 @@ WebXR needs **HTTPS**. The easiest option is GitHub Pages:
 
 Clear about 1.5 m × 1.5 m around you. You can play with controllers (recommended, for haptics) or hand tracking.
 
+## Play on a PC / laptop (no headset)
+
+Click **Play on PC (Joy-Con / keyboard)** on the start page. The Quest VR/MR modes are unchanged.
+The PC view is a fixed third-person 3D scene: targets fly toward you and on-screen gloves animate
+your punches. Without a headset there are no hand positions, so each action is judged on
+**timing**: the right action, with the right hand, within ±0.2 s of the beat.
+
+### Nintendo Joy-Cons (motion controls)
+
+Requires **desktop Chrome, Edge or Opera** (WebHID) over HTTPS or localhost. Firefox and Safari don't have WebHID.
+
+1. Pair both Joy-Cons with the computer's Bluetooth. Hold the small sync button on the rail until the lights run.
+2. **Use Joy-Cons → Connect Joy-Cons** and pick a Joy-Con in the browser dialog, then repeat for the other one.
+   Previously granted Joy-Cons reconnect automatically.
+3. Hold one in each hand like a fist (**wear the wrist straps**) and click **Calibrate** (about 15 s):
+   - hold your guard still
+   - throw 3 straight jabs with each hand
+   - shift your body to the **right** twice
+4. Click **Start workout**.
+
+| Action | Joy-Con move |
+|---|---|
+| Jab / cross | Punch straight toward the screen |
+| Hook | Swing across your body |
+| Uppercut | Punch upward |
+| Duck | Squat quickly with your guard up |
+| Slip | Shift your body sideways, away from the red wall |
+| Block | Hold your guard **still** as the shield arrives |
+| Pause | **+**, **−** or **Home** button |
+
+* By default any punch type counts if it's thrown with the correct hand. Tick **Strict punch types** to require jab, hook or uppercut to match.
+* Joy-Cons rumble on hits and misses.
+* How it works: `src/joycon.js` is a small WebHID driver (full-mode reports with 3 IMU samples per packet, rumble).
+  `src/gestures.js` learns each controller's up, forward and right directions during calibration.
+  This handles the mirrored IMU axes of left and right Joy-Cons and any grip.
+  It re-aligns that frame to gravity, so wrist tilt is tolerated, and detects punches from the first acceleration lobe,
+  with type and speed. Body moves are detected when both hands accelerate together.
+  Timing uses `AudioContext.getOutputTimestamp()`, so audio output latency is compensated.
+
+### Keyboard
+
+| Action | Keys |
+|---|---|
+| Left jab / hook / uppercut | `F` `D` `S` |
+| Right jab / hook / uppercut | `J` `K` `L` |
+| Block (hold) | `Space` |
+| Duck / slip left / slip right | `↓` `←` `→` |
+| Pause | `Esc` or `P` |
+
 ### Run locally
 
 ```bash
@@ -55,7 +106,7 @@ npm start            # serves on http://localhost:8080
 ```
 To test on the headset from your PC, use `adb reverse tcp:8080 tcp:8080` over USB
 (localhost counts as a secure context), or use any HTTPS tunnel.
-On a desktop browser, **Desktop demo (auto-play)** runs a bot boxer through the selected workout.
+On a desktop browser, **Watch demo (auto-play)** runs a bot boxer through the selected workout.
 You can also use the [Immersive Web Emulator](https://github.com/meta-quest/immersive-web-emulator) extension.
 
 ## Project layout
@@ -69,18 +120,31 @@ src/scoring.js          score, combo, multiplier, accuracy, calories, grade
 src/layout.js           object positions & timing relative to the player
 src/audio.js            procedural music, SFX and coach call-outs (Web Audio)
 src/hud.js              canvas text panels, popups, particles
-test/                   unit tests, full-workout simulation, headless smoke test
+src/joycon.js           Joy-Con WebHID driver (report parsing, subcommands, rumble)
+src/gestures.js         IMU calibration + punch / duck / slip / guard detection
+src/pcjudge.js          timing-based judging for PC play
+src/pcmode.js           PC input: Joy-Cons or keyboard → game actions
+test/                   unit tests, full-workout simulations (VR + synthetic Joy-Con IMU), smoke tests
 ```
 
 ## Tests
 
 ```bash
-npm test             # Node >= 22.15
+npm test
 ```
 * `logic.test.js`: choreography validity and determinism, hit rules, scoring, calories.
 * `simulation.test.js`: replays every workout at 72 fps with an ideal boxer at 3 heights
   (≥ 98 % accuracy expected), an idle player (0 points) and a wrong-hand player.
-* `smoke.test.js`: boots `main.js` with mocked Three.js/DOM/audio and runs a full demo workout through the real game loop.
+* `joycon.test.js`: HID report parsing (buttons, IMU scaling, sample order) and rumble encoding.
+* `gestures.test.js`: calibration with random grips and mirrored axes, classification of all punch types, wrist tilt,
+  duck and slip in both directions, fast double jabs, and ignoring weak flicks.
+* `pcsim.test.js`: a scripted Joy-Con boxer (synthetic 200 Hz IMU with noise and timing jitter) calibrates, then plays every workout.
+  Expected accuracy is ≥ 95 % lenient and ≥ 90 % strict, and late or wrong punches are rejected.
+* `smoke.test.js`: boots `main.js` with mocked Three.js, DOM and audio. It runs a full demo workout and a full PC keyboard workout
+  (100 % expected) through the real game loop, plus pause handling.
+
+The Joy-Con tests use simulated sensor data. Thresholds in `GT` (`src/gestures.js`) and `PCW`
+(`src/pcjudge.js`) may need tuning after playing with real Joy-Cons.
 
 ## Tuning
 

@@ -62,10 +62,10 @@ test('main.js boots and completes a demo workout', async () => {
     dispatchEvent: () => {},
     body: anything('body'),
   };
-  globalThis.CustomEvent = class { constructor(type, o) { this.type = type; this.detail = o?.detail; } };
   globalThis.AudioContext = function () { return anything('ctx'); };
   globalThis.innerWidth = 800; globalThis.innerHeight = 600; globalThis.devicePixelRatio = 1;
   globalThis.addEventListener = () => {};
+  globalThis.removeEventListener = () => {};
   Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
 
   await import('../src/main.js');
@@ -87,4 +87,55 @@ test('main.js boots and completes a demo workout', async () => {
   qb.showMenu();
   assert.equal(qb.state.mode, 'menu');
   for (let i = 0; i < 10; i++) globalThis.__loop();
+});
+
+test('PC keyboard mode plays a full workout through the real game loop', () => {
+  const qb = globalThis.questbox;
+  qb.exitPlay();
+  qb.pc.setMode('keyboard');
+  qb.pc.guardSince = performance.now() - 5000; // hold Space the whole time
+  qb.state.workoutId = 'cardio';
+  qb.startPC();
+  assert.equal(qb.state.pc, true);
+  assert.equal(qb.state.mode, 'playing');
+  assert.equal(qb.pc.active, true);
+  let t = 0;
+  qb.audio.songTime = () => t;
+  qb.audio.songTimeAtPerf = () => t;
+  qb.audio.stopMusic();
+  const events = qb.state.plan.events;
+  let i = 0;
+  const dt = 1 / 60;
+  for (; t <= qb.state.plan.duration + 0.5 && qb.state.mode === 'playing'; t += dt) {
+    // press the right key when each object is due (defence a little early)
+    while (i < events.length && events[i].time - (events[i].type === 'punch' ? 0 : 0.1) <= t) {
+      const ev = events[i++];
+      const perf = performance.now();
+      if (ev.type === 'punch') qb.pc._emit({ type: 'punch', hand: ev.hand, kind: ev.kind, speed: 3, perf, source: 'keyboard' });
+      else if (ev.type === 'duck') qb.pc._emit({ type: 'duck', perf, source: 'keyboard' });
+      else if (ev.type === 'lean') qb.pc._emit({ type: 'lean', dir: ev.side === 'L' ? 'R' : 'L', perf, source: 'keyboard' });
+    }
+    globalThis.__loop();
+  }
+  assert.equal(qb.state.mode, 'results');
+  const res = globalThis.__questboxResult;
+  assert.equal(res.misses, 0, `misses ${res.misses}`);
+  assert.equal(res.hits, events.length);
+  assert.equal(qb.pc.active, false, 'keyboard capture released after the workout');
+  qb.exitPlay();
+  assert.equal(qb.state.pc, false);
+});
+
+test('pausing in PC mode freezes judging', () => {
+  const qb = globalThis.questbox;
+  qb.pc.setMode('keyboard');
+  qb.state.workoutId = 'warmup';
+  qb.startPC();
+  qb.pc.dispatchEvent(new Event('pause'));
+  assert.equal(qb.state.paused, true);
+  qb.pc._emit({ type: 'punch', hand: 'L', kind: 'jab', speed: 3, perf: performance.now(), source: 'keyboard' });
+  assert.equal(qb.state.actions.length, 0, 'actions ignored while paused');
+  qb.pc.dispatchEvent(new Event('pause'));
+  assert.equal(qb.state.paused, false);
+  qb.exitPlay();
 });

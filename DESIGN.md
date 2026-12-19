@@ -32,9 +32,9 @@ for the calorie estimate.
 | Jab / Cross | Sphere, blue (L) / orange (R), ring marker | Straight punch with matching hand | glove touches target, speed ≥ min, velocity mostly **forward (−Z)** |
 | Hook | Sphere with side chevron | Horizontal swing inward | velocity mostly **toward body centre (±X)** |
 | Uppercut | Sphere with up chevron, lower position | Upward punch | velocity mostly **up (+Y)** |
-| Block | Purple shield at face height | Both gloves up in guard in front of face when it arrives | both gloves within 20 cm of shield centre |
-| Duck bar | Red horizontal bar at head height | Squat / duck | head ≥ 18 cm below standing height when it passes |
-| Lean wall | Red vertical wall covering left or right half | Weave to the other side | head ≥ 12 cm to the open side when it passes |
+| Block | Purple shield at face height | Both gloves up in guard in front of face when it arrives | both gloves within 30 cm of shield centre |
+| Duck bar | Red horizontal bar at head height | Squat / duck | head below bar when it passes |
+| Lean wall | Red vertical wall covering left or right half | Weave to the other side | head on the open side when it passes |
 
 Wrong hand or too-slow / wrong-direction punches do **not** count; the target flies past
 and is a miss.
@@ -66,15 +66,35 @@ RNG so each workout is repeatable.
 ## 6. Comfort & safety
 
 * Stationary play, ~1.5 × 1.5 m area; targets never require stepping.
-* Mixed-reality (passthrough) mode on Quest 3 so you see your room.
-* Rest periods every round; pause when the headset session is hidden (`visibilitychange`).
+* Mixed-reality (passthrough) mode by default on Quest 3 so you see your room.
+* Rest periods every round; pause on headset removal (`visibilitychange`).
 * No artificial locomotion – no motion sickness triggers.
 
-## 7. Tech
+## 7. PC mode (Joy-Con / keyboard)
+
+Joy-Cons have motion sensors but no positional tracking, so PC play judges **actions by
+timing** instead of glove collisions:
+
+| Object | PC success condition |
+|--------|----------------------|
+| Punch target | A punch with the correct hand within ±0.2 s of the beat. Optional strict mode: the type must also match. |
+| Block | Guard held still (both hands) for ≥ 0.18 s at the beat |
+| Duck | A duck move starting 0.5 s before to 0.2 s after the beat |
+| Slip | A body shift away from the wall in the same window |
+
+Gesture pipeline (per Joy-Con, 200 Hz):
+
+1. A gravity low-pass filter gives the linear acceleration.
+2. A punch starts when the acceleration exceeds 1.6 g. The first acceleration lobe is integrated to get direction and speed.
+3. The direction is classified as jab, uppercut or hook using the calibrated forward, up and right axes, re-aligned to the current gravity.
+4. Both hands accelerating together (≥ 0.28 g) count as a duck or slip.
+5. Calibration learns the axes per controller, so any grip and the mirrored left/right IMU axes work.
+
+## 8. Tech
 
 * Three.js r170 via import-map (CDN), WebXR `immersive-ar` (passthrough) or `immersive-vr`.
 * Controller grips → glove meshes; per-frame velocity for speed & direction.
 * Procedural music & SFX via Web Audio (no licensed music).
 * Haptic pulses on hit via `gamepad.hapticActuators`.
-* Pure-logic modules (`choreography.js`, `scoring.js`, `hitdetect.js`, `layout.js`) have no
-  Three.js dependency and are unit-tested / simulated with Node.
+* Pure-logic modules (`choreography.js`, `scoring.js`, `hitdetect.js`) have no Three.js
+  dependency and are unit-tested with Node.
