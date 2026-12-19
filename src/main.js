@@ -10,6 +10,7 @@ import { PCInput } from './pcmode.js';
 import { judgePunch, judgeBody, blockOk, missDue } from './pcjudge.js';
 import { Coach, CoachViewer, LESSONS } from './coach.js';
 import { moveForEvent } from './coachpose.js';
+import { VoiceCoach, WorkoutCaller, FEEDBACK, STREAKS, PRIO, estimateDuration } from './coachvoice.js';
 
 const { SPEED, LOOKAHEAD, DEF_WINDOW, MISS_AFTER } = L;
 const JOYCON_LATENCY = 0.02; // s – typical Bluetooth input delay, subtracted from Joy-Con actions
@@ -140,6 +141,55 @@ arenaCoach.group.position.set(1.25, 0, -3.0);
 arenaCoach.group.rotation.y = Math.atan2(-1.25, 3.0); // turn to face the player
 arenaCoach.group.visible = false;
 stage.add(arenaCoach.group);
+
+// ---------------------------------------------------------------- coach voice + captions
+// Speech bubble above the coach: shows every spoken line (and is the fallback when the
+// browser has no speech synthesis, e.g. if a headset browser lacks voices).
+const caption = new CanvasPanel(1.5, 0.26, 600);
+caption.mesh.position.set(1.15, 2.2, -2.9);
+caption.mesh.rotation.y = arenaCoach.group.rotation.y;
+caption.mesh.visible = false;
+stage.add(caption.mesh);
+let captionUntil = 0;
+function wrapLines(ctx, text, maxW) {
+  const lines = [];
+  let line = '';
+  for (const w of text.split(' ')) {
+    const test = line ? `${line} ${w}` : w;
+    if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; } else line = test;
+  }
+  if (line) lines.push(line);
+  return lines.slice(0, 3);
+}
+function showCaption(text) {
+  if (state.mode !== 'playing') return;
+  captionUntil = clock.elapsedTime + Math.max(1.6, estimateDuration(text, voice.rate) + 0.6);
+  caption.mesh.visible = true;
+  caption.draw(text, (ctx, W, H) => {
+    roundRect(ctx, 4, 4, W - 8, H - 8, 26, 'rgba(8,12,26,0.85)', '#ffe14d');
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+    ctx.font = 'bold 44px system-ui, sans-serif';
+    const lines = wrapLines(ctx, text, W - 60);
+    const lh = 50, y0 = H / 2 - (lines.length - 1) * lh / 2 + 15;
+    lines.forEach((l, i) => ctx.fillText(l, W / 2, y0 + i * lh));
+  });
+}
+
+const voice = new VoiceCoach({
+  speak: (text, o) => audio.speak(text, o),
+  clock: () => performance.now() / 1000,
+  level: localStorage.getItem('questbox.voiceLevel') || 'full',
+  rate: 1.1,
+  onLine: (text) => showCaption(text),
+});
+audio.setVoice(localStorage.getItem('questbox.voiceName') || '');
+let caller = null;      // WorkoutCaller for the running workout
+let missRun = 0;        // consecutive misses (for a calm "find the beat" reminder)
+
+/** Spoken correction, throttled per mistake type. */
+function coachFeedback(key) {
+  voice.say(FEEDBACK[key], { prio: PRIO.feedback, key: key.split('-')[0], cooldown: 7, expiresIn: 1 });
+}
 
 // ---------------------------------------------------------------- gloves
 const gloveGeo = new THREE.SphereGeometry(1, 20, 14);
@@ -347,7 +397,10 @@ function onSuccess(o, info, hand) {
     haptic(hand, r.power ? 1.0 : 0.6, r.power ? 70 : 40);
     audio.hit(r.power, r.perfect);
     removeObj(o);
+    missRun = 0;
+    if (STREAKS[scorer.combo]) voice.say(STREAKS[scorer.combo], { prio: PRIO.feedback, min: 'full', expiresIn: 1.5 });
   } else {
+    missRun = 0;
     const r = scorer.defenseSuccess();
     const label = { block: 'BLOCKED', duck: 'DUCKED', lean: 'SLIPPED' }[o.ev.type];
     feedback(`${label} +${r.points}`, CSS.good, o.ev.type === 'block' ? p : new THREE.Vector3(0, state.height - 0.3, -0.8));
@@ -365,6 +418,9 @@ function onMiss(o, why) {
   audio.miss();
   if (o.ev.type === 'duck' || o.ev.type === 'lean') { haptic('L', 1, 120); haptic('R', 1, 120); }
   if (o.ev.type === 'punch') o.group.children[0].material = M.dim; // greyed fly-by
+  missRun++;
+  if (o.ev.type !== 'punch') coachFeedback(o.ev.type);
+  else if (missRun >= 3 && !o.hinted) { coachFeedback('misses'); missRun = 0; }
 }
 
 function updateObjects(t) {
@@ -384,8 +440,8 @@ function updateObjects(t) {
           if (!g.valid) continue;
           const r = evaluatePunch({ kind: ev.kind, hand: ev.hand, pos: o.group.position }, g);
           if (r.hit) { onSuccess(o, { speed: r.speed, timingError: dtBeat }, g.hand); break; }
-          if (r.reason === 'wrong-hand' && !o.hinted) { o.hinted = true; feedback(ev.hand === 'L' ? 'LEFT HAND' : 'RIGHT HAND', CSS[ev.hand], o.group.position); }
-          if (r.reason === 'too-slow' && !o.hinted) { o.hinted = true; feedback('FASTER!', '#ffffff', o.group.position); }
+          if (r.reason === 'wrong-hand' && !o.hinted) { o.hinted = true; feedback(ev.hand === 'L' ? 'LEFT HAND' : 'RIGHT HAND', CSS[ev.hand], o.group.position); coachFeedback(`hand-${ev.hand}`); }
+          if (r.reason === 'too-slow' && !o.hinted) { o.hinted = true; feedback('FASTER!', '#ffffff', o.group.position); coachFeedback('slow'); }
         }
         if (!o.resolved && dtBeat > MISS_AFTER) onMiss(o, 'MISS');
       } else if (dtBeat >= DEF_WINDOW[0]) {
@@ -436,14 +492,14 @@ function updateObjectsPC(t) {
       if (r.result === 'hit') onSuccess(r.obj, { speed: a.speed, timingError: r.dt }, a.hand);
       else if (r.obj && !r.obj.hinted) {
         r.obj.hinted = true;
-        if (r.result === 'wrong-kind') feedback(`${KIND_LABEL[r.obj.ev.kind]}!`, '#ffffff', r.obj.group.position);
-        else feedback(r.obj.ev.hand === 'L' ? 'LEFT HAND' : 'RIGHT HAND', CSS[r.obj.ev.hand], r.obj.group.position);
+        if (r.result === 'wrong-kind') { feedback(`${KIND_LABEL[r.obj.ev.kind]}!`, '#ffffff', r.obj.group.position); coachFeedback(`kind-${r.obj.ev.kind}`); }
+        else { feedback(r.obj.ev.hand === 'L' ? 'LEFT HAND' : 'RIGHT HAND', CSS[r.obj.ev.hand], r.obj.group.position); coachFeedback(`hand-${r.obj.ev.hand}`); }
       }
     } else {
       bodyAnim.t0 = clock.elapsedTime; bodyAnim.type = a.type; bodyAnim.dir = a.dir;
       const r = judgeBody(state.objects, a);
       if (r.result === 'hit') onSuccess(r.obj, {}, 'L');
-      else if (r.result === 'wrong-side' && !r.obj.hinted) { r.obj.hinted = true; feedback('OTHER WAY!', CSS.bad, new THREE.Vector3(0, state.height - 0.3, -0.8)); }
+      else if (r.result === 'wrong-side' && !r.obj.hinted) { r.obj.hinted = true; feedback('OTHER WAY!', CSS.bad, new THREE.Vector3(0, state.height - 0.3, -0.8)); coachFeedback('lean'); }
     }
   }
   const held = pc.guardHeldFor(performance.now());
@@ -546,11 +602,7 @@ function updateRounds(t) {
   } else {
     banner.mesh.visible = false;
   }
-  if (r !== state.lastRound) {
-    if (r?.type === 'work') audio.say(workRounds.indexOf(r) === workRounds.length - 1 ? 'Final round. Give it everything!' : `Round ${workRounds.indexOf(r) + 1}. Fight!`);
-    if (r?.type === 'rest') audio.say('Rest. Breathe.');
-    state.lastRound = r;
-  }
+  state.lastRound = r; // spoken round cues come from the WorkoutCaller (coachvoice.js)
 }
 
 // ---------------------------------------------------------------- flow
@@ -579,14 +631,17 @@ function startWorkout(id) {
   state.lastRound = null;
   state.mode = 'playing';
   setVisible('playing');
-  audio.say(`${WORKOUTS[id].name}. Get ready.`);
+  missRun = 0;
+  audio.stopSpeech();
+  caller = new WorkoutCaller(state.plan, voice);
   audio.startMusic(state.plan.bpm, (st) => roundAt(state.plan.rounds, st)?.type === 'rest', 0.5);
 }
 
 function finishWorkout() {
   audio.stopMusic();
   pc.active = false;
-  audio.say('Workout complete. Great job!');
+  caller = null;
+  voice.say(`Workout complete. ${Math.round(scorer.accuracy * 100)} percent accuracy. Great job!`, { prio: PRIO.critical });
   clearObjects();
   const w = WORKOUTS[state.workoutId];
   const kcal = caloriesBurned(state.plan.duration / 60, state.weight, activity());
@@ -702,8 +757,10 @@ function frame() {
   updateHead();
   updateGloves(dt);
   if (state.mode === 'menu' || state.mode === 'results') checkPads(clock.elapsedTime);
+  if (caption.mesh.visible && (clock.elapsedTime > captionUntil || state.mode !== 'playing')) caption.mesh.visible = false;
   if (state.mode === 'playing' && !state.paused) {
     if (state.pc) updateObjectsPC(t); else updateObjects(t);
+    caller?.update(t);
     updateRounds(t);
     drawHud(t);
     if (t >= state.plan.duration) finishWorkout();
@@ -718,7 +775,7 @@ renderer.setAnimationLoop(frame);
 // ---------------------------------------------------------------- session handling / DOM
 function setPaused(p) {
   state.paused = p;
-  if (p) audio.suspend(); else audio.resume();
+  if (p) { audio.suspend(); audio.stopSpeech(); } else audio.resume();
 }
 
 async function enterXR(kind) {
@@ -740,6 +797,8 @@ async function enterXR(kind) {
   session.addEventListener('visibilitychange', () => setPaused(session.visibilityState !== 'visible'));
   session.addEventListener('end', () => {
     audio.stopMusic();
+    audio.stopSpeech();
+    caller = null;
     clearObjects();
     state.mode = 'idle';
     setVisible('idle');
@@ -792,6 +851,7 @@ function startPC() {
 
 function exitPlay() {
   audio.stopMusic(); clearObjects();
+  caller = null; voice.pending = null; audio.stopSpeech();
   state.mode = 'idle'; state.demo = false; state.pc = false; pc.active = false;
   setPaused(false);
   setVisible('idle'); demoGloves.L.visible = demoGloves.R.visible = false;
@@ -800,7 +860,7 @@ function exitPlay() {
 }
 
 // expose for automation / debugging
-window.questbox = { state, scorer, startDemo, startPC, startWorkout, showMenu, setPaused, exitPlay, audio, pc };
+window.questbox = { state, scorer, startDemo, startPC, startWorkout, showMenu, setPaused, exitPlay, audio, pc, voice };
 
 document.addEventListener('visibilitychange', () => {
   if (state.mode !== 'playing') return;
@@ -859,6 +919,7 @@ function initDom() {
     coachOn.addEventListener('change', () => { state.coachOn = coachOn.checked; localStorage.setItem('questbox.coach', state.coachOn ? '1' : '0'); });
   }
   initLearnDom();
+  initVoiceDom();
   document.addEventListener('questbox:results', () => {
     if (state.demo) setTimeout(() => { if (state.mode === 'results' && state.demo) exitPlay(); }, 6000);
     if (state.pc) document.body.classList.add('show-results');
@@ -928,6 +989,7 @@ function initPCDom() {
     sparFb.textContent = 'Then throw each punch the coach shows, at your normal workout effort.';
     if (!sparViewer) { try { sparViewer = new CoachViewer($('spar-coach')); } catch { sparViewer = null; } }
     sparViewer?.loop('guard', 1);
+    voice.say('Hold your guard still. Then throw each punch I show you.', { prio: PRIO.critical });
   });
   pc.addEventListener('sparprompt', (e) => {
     const p = e.detail;
@@ -937,6 +999,7 @@ function initPCDom() {
     sparFb.textContent = '';
     audio.ui?.();
     sparViewer?.demo(name, 1.4);
+    voice.say(`${p.hand === 'L' ? 'Left' : 'Right'} ${p.kind}!`, { prio: PRIO.critical });
   });
   pc.addEventListener('sparhit', (e) => {
     const { punch, kindOk } = e.detail;
@@ -947,6 +1010,8 @@ function initPCDom() {
     sparBtn.textContent = 'Sparring tune-up (~25 s)';
     sparViewer?.stop();
     show(sparBox, false);
+    voice.say(r.tuning ? `Done! ${r.detected} of ${r.total} punches counted. Your thresholds are set.`
+      : `Only ${r.detected} punches counted. Let's try again with a bit more snap.`, { prio: PRIO.critical });
     if (!r.tuning) {
       sparStatus.textContent = `Only ${r.detected}/${r.total} punches registered – not enough to tune. Try again with a little more snap, or raise the sensitivity slider.`;
     } else {
@@ -998,7 +1063,21 @@ function initLearnDom() {
   let viewer = null;
   let current = LESSONS[0];
   const speed = $('learn-speed');
+  // read a lesson aloud line by line (short utterances: some network voices stop after ~15 s)
+  let readToken = 0;
+  const spoken = (s) => s.replace(/\s*\([^)]*\)/g, '').replace(/–/g, ',').replace(/°/g, ' degrees');
+  const readAloud = (lines) => {
+    const token = ++readToken;
+    const next = (i) => {
+      if (token !== readToken || i >= lines.length || voice.level === 'off') return;
+      audio.speak(spoken(lines[i]), { interrupt: i === 0, rate: 1.0, onEnd: () => setTimeout(() => next(i + 1), 250) });
+    };
+    next(0);
+  };
+  const stopReading = () => { readToken++; audio.stopSpeech(); };
+  $('learn-speak')?.addEventListener('click', () => readAloud([current.title, current.what, ...current.tips]));
   const select = (lesson) => {
+    if (current !== lesson && voice.level !== 'off') readAloud([lesson.title, lesson.what]);
     current = lesson;
     $('learn-title').textContent = lesson.title;
     $('learn-what').textContent = lesson.what;
@@ -1029,7 +1108,42 @@ function initLearnDom() {
     if (!viewer) { try { viewer = new CoachViewer($('learn-canvas')); } catch { viewer = null; } }
     select(current);
   });
-  $('learn-back').addEventListener('click', () => { viewer?.stop(); panel.hidden = true; main.hidden = false; });
+  $('learn-back').addEventListener('click', () => { stopReading(); viewer?.stop(); panel.hidden = true; main.hidden = false; });
+}
+
+// ---------------------------------------------------------------- coach voice settings
+function initVoiceDom() {
+  const level = $('voice-level'), pick = $('voice-name'), status = $('voice-status');
+  if (!level) return;
+  level.value = voice.level;
+  level.addEventListener('change', () => { voice.setLevel(level.value); localStorage.setItem('questbox.voiceLevel', level.value); if (level.value === 'off') audio.stopSpeech(); });
+  const fill = () => {
+    const vs = audio.speechVoices();
+    const saved = localStorage.getItem('questbox.voiceName') || '';
+    pick.innerHTML = '';
+    const auto = document.createElement('option'); auto.value = ''; auto.textContent = 'Automatic';
+    pick.appendChild(auto);
+    for (const v of vs) {
+      const o = document.createElement('option'); o.value = v.name; o.textContent = `${v.name} (${v.lang})`;
+      pick.appendChild(o);
+    }
+    pick.value = vs.some((v) => v.name === saved) ? saved : '';
+    if (!audio.speechSupported) status.textContent = 'This browser has no speech synthesis – the coach\'s lines are shown as captions above the coach instead.';
+    else if (!vs.length) status.textContent = 'No speech voices found yet – if none appear, captions are shown instead.';
+    else status.textContent = `${vs.length} voice${vs.length > 1 ? 's' : ''} available.`;
+  };
+  pick.addEventListener('change', () => { audio.setVoice(pick.value); localStorage.setItem('questbox.voiceName', pick.value); });
+  if (audio.speechSupported) {
+    try { globalThis.speechSynthesis.addEventListener?.('voiceschanged', fill); } catch { /* ignore */ }
+  }
+  fill();
+  $('voice-test')?.addEventListener('click', () => {
+    audio.init();
+    if (!audio.speechSupported) { fill(); return; }
+    status.textContent = 'Speaking…';
+    audio.speak("Hi, I'm your coach. Jab, cross, left hook!", { interrupt: true,
+      onEnd: () => { status.textContent = 'Done. Heard nothing? This browser has no usable voice – the coach\'s lines are shown as captions in-game.'; } });
+  });
 }
 let pcSetupTick = null;
 setVisible('idle');

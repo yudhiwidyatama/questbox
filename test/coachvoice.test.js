@@ -32,8 +32,11 @@ test('levels filter lines; cooldowns stop nagging', () => {
   assert.equal(voice.say(FEEDBACK['hand-R'], { key: 'hand', cooldown: 7 }), false, 'same mistake type within cooldown');
   clock.t = 8;
   assert.equal(voice.say(FEEDBACK['hand-R'], { key: 'hand', cooldown: 7 }), true);
-  voice.setLevel('off');
-  assert.equal(voice.say('Round 1', { prio: PRIO.critical }), false);
+  voice.setLevel('off'); // captions only: decided + captioned, never sent to the speech backend
+  clock.t = 20;
+  assert.equal(voice.say('Round 1', { prio: PRIO.critical }), true);
+  assert.equal(voice.say('Jab, cross', { prio: PRIO.combo, min: 'full' }), false);
+  assert.equal(voice.history.at(-1).text, 'Round 1');
   assert.equal(lines.length, 2);
 });
 

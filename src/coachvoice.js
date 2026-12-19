@@ -1,7 +1,8 @@
 // Spoken coach: what to say and when. Pure JS (no DOM / Web Audio) so it is unit-testable.
 //
 // VoiceCoach decides whether a line is spoken right now:
-//   * verbosity level: 'off' | 'essential' (rounds, countdowns, mistakes) | 'full' (+ combo call-outs, streaks, tips)
+//   * verbosity level: 'off' (captions only, at Essential level) | 'essential' (rounds, countdowns, mistakes)
+//     | 'full' (+ combo call-outs, streaks, tips)
 //   * priority: 3 critical (rounds, sparring prompts) interrupts anything; 2 combo call-outs; 1 feedback/encouragement
 //   * per-key cooldowns so the same correction is not nagged
 //   * a line that cannot be spoken immediately waits in a single pending slot until it expires,
@@ -86,7 +87,8 @@ export class VoiceCoach {
     this._seq = 0;
   }
 
-  setLevel(level) { this.level = LEVELS[level] === undefined ? 'full' : level; if (level === 'off') this.pending = null; }
+  setLevel(level) { this.level = LEVELS[level] === undefined ? 'full' : level; }
+  /** false = 'off': lines are still decided (at Essential level) and captioned, but not spoken. */
   get enabled() { return LEVELS[this.level] > 0; }
 
   /** The backend reports the real end of an utterance (more precise than the estimate). */
@@ -101,7 +103,7 @@ export class VoiceCoach {
    * @returns true if spoken now
    */
   say(text, { prio = PRIO.feedback, min = 'essential', key = null, cooldown = 0, expiresIn = 1.5, finishWithin = Infinity, meta = null } = {}) {
-    if (!text || LEVELS[this.level] < LEVELS[min]) return false;
+    if (!text || Math.max(1, LEVELS[this.level]) < LEVELS[min]) return false;
     const now = this.clock();
     if (key && cooldown && now - (this.lastByKey.get(key) ?? -1e9) < cooldown) return false;
     const until = Math.min(now + expiresIn, now + finishWithin - estimateDuration(text, this.rate));
@@ -131,7 +133,7 @@ export class VoiceCoach {
     const seq = ++this._seq;
     let sync = true; // no speech available → backend ends synchronously; keep estimate-based pacing for captions
     // the backend reports the real end; until then assume the estimate (+ slack for slow voices)
-    this.speak(text, { interrupt, rate: this.rate, onEnd: () => { if (!sync && seq === this._seq) this.ended(); } });
+    if (this.enabled) this.speak(text, { interrupt, rate: this.rate, onEnd: () => { if (!sync && seq === this._seq) this.ended(); } });
     sync = false;
     this.busyUntil = now + estimateDuration(text, this.rate) * 1.25;
     this.busyPrio = prio;

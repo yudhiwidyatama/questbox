@@ -60,6 +60,7 @@
     .spar-prompt { font-size: 40px; font-weight: 800; }
     .spar-prompt.L { color: #4da3ff; } .spar-prompt.R { color: #ff8f3a; }
     input[type=range] { vertical-align: middle; }
+    select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid #26324f; background: #0f1526; color: #fff; max-width: 260px; }
     .learn-grid { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: start; margin-top: 10px; }
     .moves { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
     .moves button { padding: 8px 12px; font-size: 14px; }
@@ -142,6 +143,7 @@
           <ul id="learn-tips"></ul>
           <div class="row">
             <label class="hint">Speed <input type="range" id="learn-speed" min="0.25" max="1" step="0.05" value="0.5" /></label>
+            <button id="learn-speak" class="alt">🔊 Read tips aloud</button>
             <button id="learn-back" class="alt">Back</button>
           </div>
         </div>
@@ -162,6 +164,18 @@
         <button id="open-learn" class="alt">🥊 Learn the moves (coach)</button>
       </div>
       <div class="row"><label class="hint"><input type="checkbox" id="coach-on" checked /> Show shadow-boxing coach during workouts (mirrors each move on the beat)</label></div>
+      <div class="row">
+        <label class="hint">Coach voice
+          <select id="voice-level">
+            <option value="full">Full – calls every combo, streaks, rest tips</option>
+            <option value="essential">Essential – rounds, countdowns, corrections</option>
+            <option value="off">Off (captions only)</option>
+          </select>
+        </label>
+        <label class="hint">Voice <select id="voice-name"><option value="">Automatic</option></select></label>
+        <button id="voice-test" class="alt" style="padding:8px 12px">🔊 Test voice</button>
+      </div>
+      <p id="voice-status" class="hint"></p>
       <div id="status"></div>
       <details open>
         <summary>How to play</summary>
