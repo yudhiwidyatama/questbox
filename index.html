@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QuestBox – VR Boxing Workout for Meta Quest 3</title>
+  <meta name="description" content="Rhythm boxing fitness game for Meta Quest 3 (WebXR)." />
+  <style>
+    :root { color-scheme: dark; --blue: #3a6cff; --orange: #ff8f3a; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #0b0f1a; color: #e8ecf8; font-family: system-ui, sans-serif; }
+    #app { position: fixed; inset: 0; }
+    #overlay { position: fixed; inset: 0; overflow: auto; display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(ellipse at top, rgba(58,108,255,0.25), rgba(11,15,26,0.96) 60%); }
+    .panel { width: min(720px, 94vw); padding: 28px 32px; }
+    h1 { margin: 0; font-size: 52px; letter-spacing: 2px; }
+    h1 span { color: var(--orange); }
+    p.lead { color: #b8c4e0; margin: 6px 0 22px; }
+    #workouts { display: grid; gap: 10px; }
+    .card { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center;
+      background: #141b2e; border: 2px solid #26324f; border-radius: 14px; padding: 12px 16px; cursor: pointer; }
+    .card:has(input:checked) { border-color: var(--blue); background: #17224a; }
+    .card input { grid-row: span 2; width: 20px; height: 20px; }
+    .card span { grid-column: 2; color: #9fb0d6; font-size: 14px; }
+    .card small { grid-row: 1 / span 2; grid-column: 3; color: #ffe14d; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
+    button { font: inherit; font-weight: 700; padding: 14px 20px; border-radius: 12px; border: 0; cursor: pointer; color: #fff; background: var(--blue); }
+    button.alt { background: #26324f; }
+    button.orange { background: var(--orange); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    label.weight { color: #b8c4e0; }
+    label.weight input { width: 70px; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid #26324f; background: #0f1526; color: #fff; }
+    #status { color: #ffb36b; min-height: 1.2em; margin-top: 12px; }
+    details { margin-top: 18px; color: #b8c4e0; }
+    details li { margin: 4px 0; }
+    .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; }
+    body.in-xr #overlay, body.in-demo #overlay { display: none; }
+    #exit-demo { position: fixed; top: 12px; right: 12px; display: none; z-index: 5; }
+    body.in-demo #exit-demo { display: block; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <button id="exit-demo" class="alt">Exit demo</button>
+  <div id="overlay">
+    <div class="panel">
+      <h1>QUEST<span>BOX</span></h1>
+      <p class="lead">Rhythm boxing workout for Meta Quest 3. Punch to the beat, block, duck and slip – burn calories without leaving your living room.</p>
+      <div id="workouts"></div>
+      <div class="row">
+        <label class="weight">Body weight (kg) <input id="weight" type="number" min="30" max="250" step="1" /></label>
+      </div>
+      <div class="row">
+        <button id="enter-ar" class="orange">Enter Mixed Reality</button>
+        <button id="enter-vr">Enter VR Gym</button>
+        <button id="demo" class="alt">Desktop demo (auto-play)</button>
+      </div>
+      <div id="status"></div>
+      <details open>
+        <summary>How to play</summary>
+        <ul>
+          <li><span class="dot" style="background:#2f8bff"></span> Blue orb → <b>left</b> hand, <span class="dot" style="background:#ff7a1a"></span> orange orb → <b>right</b> hand.</li>
+          <li>Ring = straight <b>jab/cross</b>. Side arrow = <b>hook</b> (swing in the arrow's direction). Up arrow = <b>uppercut</b>.</li>
+          <li>Purple shield = <b>block</b>: both gloves up in front of your face.</li>
+          <li>Red bar = <b>duck</b>. Red wall = <b>slip</b> your head to the open side.</li>
+          <li>Punch fast (≥ 2 m/s) to build your combo; hit on the beat for <b>PERFECT</b>.</li>
+          <li>In VR, punch the floating pads to pick a workout. Stand in guard facing forward when a workout starts – the game calibrates to your height.</li>
+          <li>Clear ~1.5 m × 1.5 m around you. Play with controllers or hand tracking.</li>
+        </ul>
+      </details>
+    </div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

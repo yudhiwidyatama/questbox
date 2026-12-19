@@ -1,0 +1,12 @@
+{
+  "name": "questbox",
+  "version": "1.0.0",
+  "description": "Rhythm boxing fitness game for Meta Quest 3 (WebXR + Three.js)",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "npx --yes http-server -p 8080 -c-1 ."
+  },
+  "license": "MIT"
+}
