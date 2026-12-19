@@ -127,6 +127,7 @@ export function generateWorkout(workoutId, seed = 1) {
   }
 
   const events = [];
+  let comboIdx = 0;
   for (const round of rounds) {
     if (round.type !== 'work') continue;
     // first full beat strictly inside the round (avoids float edge cases at the boundary)
@@ -138,8 +139,9 @@ export function generateWorkout(workoutId, seed = 1) {
       const comboEnd = b + combo.len;
       if (comboEnd > lastBeat) break;
       for (const [tok, off] of combo.steps) {
-        events.push(tokenToEvent(tok, (b + off) * beat));
+        events.push({ ...tokenToEvent(tok, (b + off) * beat), combo: comboIdx });
       }
+      comboIdx++;
       // gap between combos shrinks with density
       const gap = r() < w.density ? 0 : 1 + Math.floor(r() * 2);
       b = comboEnd + gap;

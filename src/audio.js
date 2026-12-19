@@ -202,14 +202,55 @@ export class AudioEngine {
     this._click(this.now, 1800);
   }
 
-  /** Coach call-outs via speech synthesis when available. */
-  say(text) {
-    try {
-      if (!('speechSynthesis' in window)) return;
-      const u = new SpeechSynthesisUtterance(text);
-      u.rate = 1.1; u.pitch = 1.0; u.volume = 0.9;
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(u);
-    } catch { /* ignore */ }
+  // ---- coach voice (Web Speech API speech synthesis) ----
+
+  /** True if the browser exposes speech synthesis (voices may still be missing – see speechVoices()). */
+  get speechSupported() {
+    return typeof globalThis.speechSynthesis !== 'undefined' && typeof globalThis.SpeechSynthesisUtterance === 'function';
   }
+
+  /** English voices first, preferring natural / network voices. */
+  speechVoices() {
+    if (!this.speechSupported) return [];
+    const all = globalThis.speechSynthesis.getVoices?.() || [];
+    const score = (v) => (/^en/i.test(v.lang) ? 10 : 0) + (/natural|neural|google|samantha|aria|jenny|guy/i.test(v.name) ? 3 : 0)
+      + (/en[-_]US/i.test(v.lang) ? 1 : 0);
+    return [...all].sort((a, b) => score(b) - score(a));
+  }
+
+  /** Pick a voice by name ('' = automatic). */
+  setVoice(name) { this.voiceName = name || ''; }
+
+  /**
+   * Speak `text`. interrupt=true cuts off the current line. onEnd fires when this line finishes
+   * (or fails). Music is ducked while the coach talks. Returns false if speech is unavailable.
+   */
+  speak(text, { interrupt = false, rate = 1.1, onEnd = () => {} } = {}) {
+    if (!this.speechSupported) { onEnd(); return false; }
+    try {
+      const synth = globalThis.speechSynthesis;
+      const u = new globalThis.SpeechSynthesisUtterance(text);
+      const voices = this.speechVoices();
+      const v = voices.find((x) => x.name === this.voiceName) || voices[0];
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
+      u.rate = rate; u.pitch = 1.0; u.volume = 1.0;
+      const finish = () => { if (this._utt === u) { this._utt = null; this._duck(false); } onEnd(); };
+      u.onend = finish; u.onerror = finish;
+      if (interrupt || synth.speaking || synth.pending) synth.cancel();
+      this._utt = u; // keep a reference: Chrome may garbage-collect it and never fire onend
+      this._duck(true);
+      synth.speak(u);
+      return true;
+    } catch { onEnd(); return false; }
+  }
+
+  stopSpeech() { try { if (this.speechSupported) globalThis.speechSynthesis.cancel(); } catch { /* ignore */ } this._duck(false); }
+
+  _duck(on) {
+    if (!this.musicGain || !this.ctx) return;
+    try { this.musicGain.gain.setTargetAtTime(on ? 0.25 : 0.55, this.ctx.currentTime, 0.08); } catch { /* ignore */ }
+  }
+
+  /** Back-compat: immediate interrupting line. */
+  say(text) { this.speak(text, { interrupt: true }); }
 }

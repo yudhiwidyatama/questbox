@@ -67,6 +67,13 @@ test('main.js boots and completes a demo workout', async () => {
   globalThis.addEventListener = () => {};
   globalThis.removeEventListener = () => {};
   Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
+  // speech synthesis mock: records what the coach says
+  const spoken = [];
+  globalThis.SpeechSynthesisUtterance = function (text) { this.text = text; };
+  globalThis.speechSynthesis = {
+    speaking: false, pending: false, getVoices: () => [{ name: 'Test voice', lang: 'en-US' }],
+    cancel() {}, speak(u) { spoken.push(u.text); }, addEventListener() {},
+  };
 
   await import('../src/main.js');
   const qb = globalThis.questbox;
@@ -77,10 +84,18 @@ test('main.js boots and completes a demo workout', async () => {
   assert.equal(qb.state.mode, 'playing');
   let t = 0;
   qb.audio.songTime = () => t;
+  qb.voice.clock = () => t; // simulated time runs faster than real time
   qb.audio.stopMusic();
   const total = qb.state.plan.duration;
   for (; t <= total + 0.5 && qb.state.mode === 'playing'; t += 1 / 30) globalThis.__loop();
   assert.equal(qb.state.mode, 'results', 'workout finishes and shows results');
+  // the coach spoke: round cue, combo call-outs, rest + tip, final summary
+  assert.ok(spoken.some((s) => /^Warm-up\. Round 1/.test(s)), `round 1 cue (${spoken.slice(0, 3)})`);
+  assert.ok(spoken.some((s) => /^(Jab|Cross|Duck|Left|Right)/.test(s)), 'combo call-outs');
+  assert.ok(spoken.includes('Rest. Breathe.'), 'rest cue');
+  assert.ok(spoken.some((s) => s.startsWith('Tip:')), 'rest tip');
+  assert.ok(/^Workout complete\. \d+ percent accuracy/.test(spoken.at(-1)), `final line: ${spoken.at(-1)}`);
+  assert.ok(spoken.length > 20, `${spoken.length} lines spoken`);
   assert.equal(qb.state.nextEvent, qb.state.plan.events.length, 'all events spawned');
   assert.ok(globalThis.__questboxResult, 'result published');
   assert.ok(JSON.parse(localStorage.getItem('questbox.history')).length === 1, 'history saved');
