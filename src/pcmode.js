@@ -4,13 +4,15 @@
 //   {type:'duck', perf} | {type:'lean', dir:'L'|'R', perf}
 // and 'pause', 'status' events.
 import { JoyConDevice, requestJoyCon, grantedJoyCons, hidSupported } from './joycon.js';
-import { HandTracker, BodyDetector, Calibrator, V } from './gestures.js';
+import { HandTracker, BodyDetector, Calibrator, SparringSession, GT, V } from './gestures.js';
 
 export const KEYMAP = {
   KeyF: ['L', 'jab'], KeyD: ['L', 'hook'], KeyS: ['L', 'uppercut'],
   KeyJ: ['R', 'jab'], KeyK: ['R', 'hook'], KeyL: ['R', 'uppercut'],
 };
 const CAL_KEY = 'questbox.joyconCalibration';
+const TUNE_KEY = 'questbox.joyconTuning';
+const SENS_KEY = 'questbox.punchSensitivity';
 
 export class PCInput extends EventTarget {
   constructor() {
@@ -24,6 +26,12 @@ export class PCInput extends EventTarget {
     this.guardSince = null;      // keyboard guard (Space)
     this.active = false;         // true while a workout is running (keyboard capture)
     this.strictKind = localStorage.getItem('questbox.strictKind') === '1';
+    this.sparring = null;
+    this.lastPunch = null;       // {hand, peak, speed, kind} for the live readout
+    this.personal = null;        // thresholds measured by the sparring tune-up
+    this.sensitivity = Number(localStorage.getItem(SENS_KEY)) || 1;
+    try { this.personal = JSON.parse(localStorage.getItem(TUNE_KEY) || 'null'); } catch { /* ignore */ }
+    this.applyTuning();
     try { this.setCalibration(JSON.parse(localStorage.getItem(CAL_KEY) || 'null')); } catch { /* ignore */ }
     this._onKeyDown = (e) => this._key(e, true);
     this._onKeyUp = (e) => this._key(e, false);
@@ -55,6 +63,44 @@ export class PCInput extends EventTarget {
     this.cal = cal;
     this.trackers.L.cal = cal.L;
     this.trackers.R.cal = cal.R;
+  }
+
+  /** Effective thresholds = defaults ← sparring results ← sensitivity slider (higher = easier). */
+  applyTuning() {
+    const s = Math.min(1.8, Math.max(0.5, this.sensitivity));
+    const T = { ...GT, ...(this.personal || {}) };
+    T.punchOnset = Math.max(0.6, T.punchOnset / s);
+    T.minPunchSpeed = Math.max(0.2, T.minPunchSpeed / s);
+    T.punchEnd = Math.min(T.punchEnd, 0.5 * T.punchOnset);
+    this.tuning = T;
+    this.trackers.L.T = T; this.trackers.R.T = T; this.body.T = T;
+  }
+
+  setSensitivity(s) {
+    this.sensitivity = s;
+    localStorage.setItem(SENS_KEY, String(s));
+    this.applyTuning();
+  }
+
+  resetTuning() {
+    this.personal = null;
+    localStorage.removeItem(TUNE_KEY);
+    this.applyTuning();
+  }
+
+  /** ~25 s guided sparring round that personalises punch thresholds (needs calibration). */
+  startSparring() {
+    if (!this.cal) throw new Error('Calibrate first');
+    this.calibrator = null;
+    this.sparring = new SparringSession(this.cal);
+  }
+
+  cancelSparring() { this.sparring = null; }
+
+  /** 0..1 progress of the running sparring round, plus its phase ('guard' | 'punch'). */
+  get sparState() {
+    const sp = this.sparring;
+    return sp ? { progress: sp.progress(this.lastImuT || 0), phase: sp.phase } : null;
   }
 
   /** Must be called from a click handler (browser HID chooser). */
@@ -91,6 +137,7 @@ export class PCInput extends EventTarget {
   _imu({ side, t, a }) {
     if (this.mode !== 'joycon') return;
     const ts = t / 1000;
+    this.lastImuT = ts;
     if (this.calibrator) {
       this.calibrator.feed(side, ts, a);
       if (this.calibrator.step === 'done') {
@@ -102,7 +149,28 @@ export class PCInput extends EventTarget {
       }
       return;
     }
+    if (this.sparring) {
+      const sp = this.sparring;
+      const { prompts, hits } = sp.feed(side, ts, a);
+      for (const p of prompts) this.dispatchEvent(new CustomEvent('sparprompt', { detail: p }));
+      for (const h of hits) {
+        this.lastPunch = { hand: h.punch.hand, peak: h.punch.peak, speed: h.punch.speed, kind: h.punch.kind };
+        this.devices[h.punch.hand]?.rumble(0.6, 60);
+        this.dispatchEvent(new CustomEvent('sparhit', { detail: h }));
+      }
+      if (sp.done) {
+        this.sparring = null;
+        if (sp.report.tuning) {
+          this.personal = sp.report.tuning;
+          localStorage.setItem(TUNE_KEY, JSON.stringify(this.personal));
+          this.applyTuning();
+        }
+        this.dispatchEvent(new CustomEvent('sparred', { detail: sp.report }));
+      }
+      return;
+    }
     for (const ev of this.trackers[side].feed(ts, a)) {
+      this.lastPunch = { hand: ev.hand, peak: ev.peak, speed: ev.speed, kind: ev.kind };
       if (ev.kind) this._emit({ type: 'punch', hand: ev.hand, kind: ev.kind, speed: ev.speed, perf: ev.t * 1000, source: 'joycon' });
     }
     if (side === 'R') {
@@ -113,6 +181,7 @@ export class PCInput extends EventTarget {
   }
 
   startCalibration() {
+    this.sparring = null;
     this.calibrator = new Calibrator();
     this.trackers.L.reset(); this.trackers.R.reset();
   }
@@ -129,7 +198,7 @@ export class PCInput extends EventTarget {
 
   /** Live motion level (g) for the setup meters. */
   level(hand) {
-    const tr = this.calibrator ? this.calibrator.trackers : this.trackers;
+    const tr = this.calibrator ? this.calibrator.trackers : this.sparring ? this.sparring.trackers : this.trackers;
     return V.len(tr[hand].lin);
   }
 

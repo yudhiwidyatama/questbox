@@ -12,11 +12,11 @@
 
 export const GT = {
   gravityTau: 0.45,     // s – low-pass for the gravity estimate
-  punchOnset: 1.6,      // g of linear accel that starts a punch
+  punchOnset: 1.3,      // g of linear accel that starts a punch (personalised by the sparring tune-up)
   punchEnd: 0.5,        // g – punch lobe ends below this
   maxPunchDur: 0.22,    // s
   punchRefractory: 0.12,// s – ignore the stopping jolt right after a punch
-  minPunchSpeed: 0.9,   // m/s – weaker flicks are ignored
+  minPunchSpeed: 0.7,   // m/s – weaker flicks are ignored (personalised)
   minDominance: 0.45,   // share of the impulse along the winning axis
   bodyTau: 0.05,        // s – smoothing for body-motion detection
   bodyThresh: 0.28,     // g – both hands must exceed this together
@@ -106,6 +106,7 @@ export class HandTracker {
     this.onsetDir = null;
     this.lobe = [0, 0, 0];
     this.punchStart = 0;
+    this.peak = 0;
     this.lastPunchEnd = -1e9;
     this.stillSince = null;
   }
@@ -152,18 +153,19 @@ export class HandTracker {
         this.punchStart = t;
         this.onsetDir = V.mul(lin, 1 / linMag);
         this.lobe = V.mul(lin, dt);
+        this.peak = linMag;
       }
     } else {
       const along = V.dot(lin, this.onsetDir);
       const ended = along <= 0 || linMag < T.punchEnd || t - this.punchStart > T.maxPunchDur;
-      if (!ended) this.lobe = V.add(this.lobe, V.mul(lin, dt));
+      if (!ended) { this.lobe = V.add(this.lobe, V.mul(lin, dt)); this.peak = Math.max(this.peak, linMag); }
       if (ended) {
         this.active = false;
         this.lastPunchEnd = t;
         const speed = V.len(this.lobe) * 9.81;
         if (speed >= T.minPunchSpeed) {
           const c = classifyPunch(this.lobe, this.cal, this.g, this.hand, T);
-          events.push({ type: 'punch', hand: this.hand, t, kind: c.kind, speed, lobe: this.lobe.slice() });
+          events.push({ type: 'punch', hand: this.hand, t, kind: c.kind, speed, peak: this.peak, lobe: this.lobe.slice() });
         }
       }
     }
@@ -204,7 +206,10 @@ export class BodyDetector {
 export class Calibrator {
   constructor(tuning = GT) {
     this.T = tuning;
-    this.trackers = { L: new HandTracker('L', tuning), R: new HandTracker('R', tuning) };
+    // permissive punch detection so softer punchers can calibrate too
+    const soft = { ...tuning, punchOnset: 0.8, punchEnd: 0.3, minPunchSpeed: 0.3 };
+    this.trackers = { L: new HandTracker('L', soft), R: new HandTracker('R', soft) };
+    this.slipPeak = 0;
     this.step = 'guard';
     this.upSum = { L: [0, 0, 0], R: [0, 0, 0] };
     this.upN = 0;
@@ -253,8 +258,12 @@ export class Calibrator {
         }
       }
     } else if (this.step === 'jab') {
+      this._lastJab = this._lastJab || { L: -1e9, R: -1e9 };
       for (const e of ev) {
         const list = this.jabs[hand];
+        // the softer calibration thresholds also see the arm's pull-back right after the jab – skip it
+        if (e.t - this._lastJab[hand] < 0.35) continue;
+        this._lastJab[hand] = e.t;
         if (list.length < Calibrator.JABS_PER_HAND) list.push(V.norm(e.lobe));
       }
       if (this.jabs.L.length >= 3 && this.jabs.R.length >= 3) {
@@ -295,6 +304,7 @@ export class Calibrator {
       if (V.len(l) > 0.1 && V.len(r) > 0.1) {
         this.pendingSlip.L = V.add(this.pendingSlip.L, l);
         this.pendingSlip.R = V.add(this.pendingSlip.R, r);
+        this.slipPeak = Math.max(this.slipPeak, Math.min(V.len(l), V.len(r)));
       } else {
         this.slips.push(this.pendingSlip);
         this.pendingSlip = null;
@@ -322,8 +332,114 @@ export class Calibrator {
       }
       cal[h] = makeHandCal(up, fwd, mean);
     }
+    cal.bodyPeak = this.slipPeak; // typical whole-body move strength (g), used by the tune-up
     this.result = cal;
     this.error = '';
     this.step = 'done';
+  }
+}
+
+// ---------------------------------------------------------------- sparring tune-up
+// A ~25 s guided round that measures how hard this player actually punches and derives
+// personal detection thresholds (lower for soft punchers, capped for hard hitters).
+
+export const SPAR_PROMPTS = [
+  ['L', 'jab'], ['R', 'jab'], ['L', 'jab'], ['R', 'jab'], ['L', 'hook'], ['R', 'hook'],
+  ['L', 'uppercut'], ['R', 'uppercut'], ['L', 'jab'], ['R', 'jab'], ['L', 'hook'], ['R', 'hook'],
+];
+export const SPAR = {
+  guardTime: 1.5,      // s holding guard to measure sensor noise
+  lead: 0.5,           // s before the first prompt
+  interval: 1.4,       // s between prompts
+  window: [0.08, 1.1], // reaction window after a prompt
+  tail: 1.2,           // s after the last prompt
+};
+
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+export const median = (a) => {
+  if (!a.length) return 0;
+  const s = [...a].sort((x, y) => x - y);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+/**
+ * Personal thresholds from sparring measurements.
+ * @param m {peaks:number[] (g), speeds:number[] (m/s), noise:number (g), bodyPeak:number (g)}
+ * @returns {null | {punchOnset, punchEnd, minPunchSpeed, bodyThresh}}
+ */
+export function computeTuning(m, base = GT) {
+  if (!m || m.peaks.length < 4) return null;
+  // never so low that guard jitter or a body move (duck/slip) looks like a punch
+  const floor = Math.max(0.8, 3 * (m.noise || 0), 1.4 * (m.bodyPeak || 0));
+  const punchOnset = clamp(0.55 * median(m.peaks), floor, Math.max(floor, 1.6));
+  const minPunchSpeed = clamp(0.45 * median(m.speeds), 0.3, 0.9);
+  const punchEnd = Math.min(base.punchEnd, 0.4 * punchOnset);
+  const bodyThresh = m.bodyPeak ? clamp(0.5 * m.bodyPeak, 0.15, base.bodyThresh) : base.bodyThresh;
+  return { punchOnset, punchEnd, minPunchSpeed, bodyThresh };
+}
+
+/**
+ * Feed IMU samples with feed(hand, t, a). Returns {prompts, hits}: new prompts to show and
+ * punches matched to open prompts. When `done`, read `report`.
+ */
+export class SparringSession {
+  constructor(cal, opts = {}) {
+    this.S = { ...SPAR, ...opts };
+    this.prompts = (opts.prompts || SPAR_PROMPTS).map(([hand, kind]) => ({ hand, kind, t: null, hit: null }));
+    const soft = { ...GT, punchOnset: 0.6, punchEnd: 0.3, minPunchSpeed: 0.25 };
+    this.trackers = { L: new HandTracker('L', soft), R: new HandTracker('R', soft) };
+    this.trackers.L.cal = cal.L; this.trackers.R.cal = cal.R;
+    this.bodyPeak = cal.bodyPeak || 0;
+    this.start = null;
+    this.next = 0;
+    this.noise = 0;
+    this.done = false;
+    this.report = null;
+  }
+
+  get duration() { return this.S.guardTime + this.S.lead + (this.prompts.length - 1) * this.S.interval + this.S.tail; }
+  progress(t) { return this.start === null ? 0 : Math.min(1, (t - this.start) / this.duration); }
+  get phase() { return this.next === 0 ? 'guard' : 'punch'; }
+
+  feed(hand, t, a) {
+    const out = { prompts: [], hits: [] };
+    if (this.done) return out;
+    if (this.start === null) this.start = t;
+    const el = t - this.start;
+    const tr = this.trackers[hand];
+    const events = tr.feed(t, a);
+    if (el < this.S.guardTime) {
+      if (el > 0.4) this.noise = Math.max(this.noise, V.len(tr.lin));
+      return out;
+    }
+    while (this.next < this.prompts.length && el >= this.S.guardTime + this.S.lead + this.next * this.S.interval) {
+      const p = this.prompts[this.next++];
+      p.t = t;
+      out.prompts.push(p);
+    }
+    for (const e of events) {
+      // match to the oldest open prompt for this hand whose reaction window contains the punch
+      const p = this.prompts.find((q) => q.t !== null && !q.hit && q.hand === e.hand
+        && e.t - q.t >= this.S.window[0] && e.t - q.t <= this.S.window[1]);
+      if (p) { p.hit = e; out.hits.push({ prompt: p, punch: e, kindOk: e.kind === p.kind }); }
+    }
+    if (this.next >= this.prompts.length && el >= this.duration) this._finish();
+    return out;
+  }
+
+  _finish() {
+    this.done = true;
+    const hits = this.prompts.filter((p) => p.hit);
+    const measured = { peaks: hits.map((p) => p.hit.peak), speeds: hits.map((p) => p.hit.speed), noise: this.noise, bodyPeak: this.bodyPeak };
+    this.report = {
+      total: this.prompts.length,
+      detected: hits.length,
+      kindCorrect: hits.filter((p) => p.hit.kind === p.kind).length,
+      medianPeak: median(measured.peaks),
+      medianSpeed: median(measured.speeds),
+      noise: this.noise,
+      tuning: computeTuning(measured),
+    };
   }
 }
