@@ -68,7 +68,13 @@ Requires **desktop Chrome, Edge or Opera** (WebHID) over HTTPS or localhost. Fir
    - hold your guard still
    - throw 3 straight jabs with each hand
    - shift your body to the **right** twice
-4. Click **Start workout**.
+4. *(Recommended)* Click **Sparring tune-up (~25 s)**. Hold your guard for a moment, then throw the
+   12 punches the coach shows (left/right jab, hook and uppercut) at your normal workout effort.
+   QuestBox measures how hard you actually punch and sets **your own** punch thresholds. They're saved in the browser.
+   - **Punch sensitivity** slider: higher = easier to trigger. Lower it if ducks or slips register as punches.
+   - **Reset tuning** returns to the defaults.
+   - The line under the slider shows every punch's strength (g, m/s) and the current threshold.
+5. Click **Start workout**.
 
 | Action | Joy-Con move |
 |---|---|
@@ -88,6 +94,15 @@ Requires **desktop Chrome, Edge or Opera** (WebHID) over HTTPS or localhost. Fir
   It re-aligns that frame to gravity, so wrist tilt is tolerated, and detects punches from the first acceleration lobe,
   with type and speed. Body moves are detected when both hands accelerate together.
   Timing uses `AudioContext.getOutputTimestamp()`, so audio output latency is compensated.
+
+### Learn the moves (animated coach)
+
+New to boxing? Click **🥊 Learn the moves** on the start screen. A 3D coach loops each move in slow motion,
+with form tips: jab, cross, lead and rear hook, uppercut, block, duck and slip. The speed slider goes down to ¼ speed.
+The coach faces you like a mirror: the **blue** glove is your left hand, the **orange** glove your right.
+
+During workouts, the coach stands to the side and **shadow-boxes every upcoming move on the beat**, so you can copy it.
+This works in Quest VR/MR, PC and demo modes. Untick *Show shadow-boxing coach* to hide it.
 
 ### Keyboard
 
@@ -123,7 +138,9 @@ src/hud.js              canvas text panels, popups, particles
 src/joycon.js           Joy-Con WebHID driver (report parsing, subcommands, rumble)
 src/gestures.js         IMU calibration + punch / duck / slip / guard detection
 src/pcjudge.js          timing-based judging for PC play
-src/pcmode.js           PC input: Joy-Cons or keyboard → game actions
+src/pcmode.js           PC input: Joy-Cons or keyboard → game actions, sparring tune-up, sensitivity
+src/coachpose.js        coach keyframes, 2-bone IK, beat-synced timeline (pure logic)
+src/coach.js            Three.js coach mannequin, small canvas viewer, technique tips
 test/                   unit tests, full-workout simulations (VR + synthetic Joy-Con IMU), smoke tests
 ```
 
@@ -140,6 +157,10 @@ npm test
   duck and slip in both directions, fast double jabs, and ignoring weak flicks.
 * `pcsim.test.js`: a scripted Joy-Con boxer (synthetic 200 Hz IMU with noise and timing jitter) calibrates, then plays every workout.
   Expected accuracy is ≥ 95 % lenient and ≥ 90 % strict, and late or wrong punches are rejected.
+  Sparring tune-up: a weak puncher (1.0–1.5 g) scores about 11 % with the defaults and 100 % after the tune-up, with ducks and slips still clean.
+  A strong puncher's threshold stays capped at 1.6 g.
+* `coach.test.js`: IK bone lengths and reach, every move starting and ending in guard, jab and cross extending,
+  hooks sweeping sideways, uppercuts rising, and impact landing exactly on the scheduled beat.
 * `smoke.test.js`: boots `main.js` with mocked Three.js, DOM and audio. It runs a full demo workout and a full PC keyboard workout
   (100 % expected) through the real game loop, plus pause handling.
 

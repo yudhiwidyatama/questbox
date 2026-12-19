@@ -58,8 +58,9 @@ export function worldAccel(moves, hand, t) {
       const A = m.A ?? 5;
       addv(dir, A * lobe(t, m.tEnd - 0.08, 0.08));          // accelerate toward target
       addv(dir, -1.4 * A * lobe(t, m.tEnd, 0.07));          // stop at extension
-      addv(dir, -1.2 * lobe(t, m.tEnd + 0.1, 0.12));        // pull back
-      addv(dir, 1.2 * lobe(t, m.tEnd + 0.22, 0.12));        // settle in guard
+      const back = Math.min(1.2, 0.35 * A);                  // softer punchers pull back softer
+      addv(dir, -back * lobe(t, m.tEnd + 0.1, 0.12));       // pull back
+      addv(dir, back * lobe(t, m.tEnd + 0.22, 0.12));       // settle in guard
     } else if (m.type === 'duck' || m.type === 'lean') {
       const dir = m.type === 'duck' ? [0, -1, 0] : [m.dir === 'R' ? 1 : -1, 0, 0];
       const A = m.A ?? 0.6;

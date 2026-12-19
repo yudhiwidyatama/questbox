@@ -85,10 +85,33 @@ timing** instead of glove collisions:
 Gesture pipeline (per Joy-Con, 200 Hz):
 
 1. A gravity low-pass filter gives the linear acceleration.
-2. A punch starts when the acceleration exceeds 1.6 g. The first acceleration lobe is integrated to get direction and speed.
+2. A punch starts when the acceleration exceeds 1.3 g by default, or the personal value from the sparring tune-up.
+   The first acceleration lobe is integrated to get direction and speed (minimum 0.7 m/s by default).
 3. The direction is classified as jab, uppercut or hook using the calibrated forward, up and right axes, re-aligned to the current gravity.
 4. Both hands accelerating together (≥ 0.28 g) count as a duck or slip.
 5. Calibration learns the axes per controller, so any grip and the mirrored left/right IMU axes work.
+
+**Sparring tune-up** (about 25 s) personalises the thresholds:
+- 1.5 s of still guard measures the sensor noise.
+- Then 12 prompts, 1.4 s apart: L/R jab ×2, hook ×2 and uppercut ×1. Punches are recorded with very permissive detection.
+- Personal values:
+  - onset = 0.55 × median punch peak, clamped to [floor, 1.6 g]
+  - floor = max(0.8 g, 3 × noise, 1.4 × the body-move peak measured during calibration), so ducks and slips never become punches
+  - min speed = 0.45 × median speed, clamped to [0.3, 0.9] m/s
+- A sensitivity slider (0.6–1.8×) divides the thresholds afterwards.
+
+## 7b. Coach
+
+New players often know only one punch, so a 3D coach demonstrates the moves (similar to FitXR's instructor):
+- **Learn screen**: each move loops in slow motion (¼–1×) with form cues.
+- **In workouts**: the coach stands front-right and performs every upcoming object's move so that its impact lands on the beat.
+- The coach mirrors you: the blue glove is on the screen-left and copies your left hand. A slip toward the open side is shown away from the wall.
+- Animation is keyframed glove targets relative to the chest, plus body yaw, dip, shift and tilt, solved with analytic two-bone IK for the arms and legs.
+
+Technique cues used:
+- **Jab**: lead hand straight out from the chin, fist rotating palm-down, quick snap back, rear hand guarding the face.
+- **Cross**: rear foot pivots, hips and shoulders rotate, straight line.
+- **Hook**: elbow at about 90° and near shoulder height, power from the hip and foot pivot rather than the arm, tight arc with no wind-up.
 
 ## 8. Tech
 
