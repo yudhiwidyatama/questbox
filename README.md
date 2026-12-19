@@ -104,6 +104,24 @@ The coach faces you like a mirror: the **blue** glove is your left hand, the **o
 During workouts, the coach stands to the side and **shadow-boxes every upcoming move on the beat**, so you can copy it.
 This works in Quest VR/MR, PC and demo modes. Untick *Show shadow-boxing coach* to hide it.
 
+### Coach voice
+
+The coach talks to you, using the browser's built-in speech synthesis (Web Speech API):
+
+| Level | What you hear |
+|---|---|
+| **Full** (default) | Everything in Essential, plus each upcoming combo called before it arrives ("Jab, cross, left hook", "Again!", long punch combos as "one, two, three…"), streak cheers (10/20/30/50), a technique tip in every rest |
+| **Essential** | Round starts, "Ten seconds! Push!", rest, final score, corrections ("Left hand!", "Faster! Snap it out and back.", "That's a hook!", "Guard up!", "Duck! Bend your knees.", "Slip away from the wall!") |
+| **Off** | Captions only |
+
+* Call-outs are timed to **finish before the first move** of the combo. If one can't fit, it is skipped rather than said late.
+  Corrections are rate-limited (at most once per 7 s per mistake type). Round cues take priority, and the music ducks while the coach speaks.
+* Every line is also shown as a **caption bubble above the coach**. This is the fallback if a browser has no speech voices.
+* The sparring tune-up speaks each prompt ("Left hook!"). **Learn the moves** reads the move name when you pick it,
+  and **🔊 Read tips aloud** reads all its tips.
+* Pick the level and voice on the start screen and use **🔊 Test voice** to check it works. Desktop Chrome and Edge have voices built in.
+  Speech in the Meta Quest Browser is not confirmed. If you hear nothing on the headset, the captions still show every line.
+
 ### Keyboard
 
 | Action | Keys |
@@ -141,6 +159,7 @@ src/pcjudge.js          timing-based judging for PC play
 src/pcmode.js           PC input: Joy-Cons or keyboard → game actions, sparring tune-up, sensitivity
 src/coachpose.js        coach keyframes, 2-bone IK, beat-synced timeline (pure logic)
 src/coach.js            Three.js coach mannequin, small canvas viewer, technique tips
+src/coachvoice.js       spoken coach: phrases, combo call-out timing, priorities/cooldowns (pure logic)
 test/                   unit tests, full-workout simulations (VR + synthetic Joy-Con IMU), smoke tests
 ```
 
@@ -161,8 +180,10 @@ npm test
   A strong puncher's threshold stays capped at 1.6 g.
 * `coach.test.js`: IK bone lengths and reach, every move starting and ending in guard, jab and cross extending,
   hooks sweeping sideways, uppercuts rising, and impact landing exactly on the scheduled beat.
-* `smoke.test.js`: boots `main.js` with mocked Three.js, DOM and audio. It runs a full demo workout and a full PC keyboard workout
-  (100 % expected) through the real game loop, plus pause handling.
+* `coachvoice.test.js`: move wording, verbosity levels, cooldowns, priorities (interrupt / wait / expire),
+  and for every workout: each combo call-out finishes before its combo starts, there's no overlapping speech, and every round is announced.
+* `smoke.test.js`: boots `main.js` with mocked Three.js, DOM, audio and speech. It runs a full demo workout (checking the spoken
+  round cue, call-outs, rest tip and final summary) and a full PC keyboard workout (100 % expected) through the real game loop, plus pause handling.
 
 The Joy-Con tests use simulated sensor data. Thresholds in `GT` (`src/gestures.js`) and `PCW`
 (`src/pcjudge.js`) may need tuning after playing with real Joy-Cons.

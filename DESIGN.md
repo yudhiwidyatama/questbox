@@ -113,6 +113,23 @@ Technique cues used:
 - **Cross**: rear foot pivots, hips and shoulders rotate, straight line.
 - **Hook**: elbow at about 90° and near shoulder height, power from the hip and foot pivot rather than the arm, tight arc with no wind-up.
 
+## 7c. Coach voice
+
+A real trainer calls the combo *before* you throw it, so the voice is a planner, not a narrator:
+- **Combo call-outs** are spoken before each combo. They start at the first move minus (estimated speech time + 0.35 s), at least 1 s before.
+  A call-out that can't finish before the first move is dropped.
+  A repeated combo is called as "Again!".
+  Long all-punch combos use boxing numbers ("one, two, three, four, five, six"). Long mixed combos only call their first four moves.
+- **Priorities**:
+  - 3: rounds and sparring prompts. These interrupt anything.
+  - 2: combo calls and "ten seconds".
+  - 1: corrections and cheers.
+  A lower line waits in a single slot until it expires, so nothing is ever said late.
+- **Corrections** come from the real failure reason: wrong hand, too slow, wrong punch type, missed block/duck/slip,
+  or 3 misses in a row. They're throttled to once per 7 s per type.
+- **Levels**: Full, Essential or Off. Captions above the coach always show the line, which also covers browsers without speech voices.
+- The backend is `speechSynthesis`. It prefers English natural voices, ducks the music while speaking, and reports the end of each line so the next one can start.
+
 ## 8. Tech
 
 * Three.js r170 via import-map (CDN), WebXR `immersive-ar` (passthrough) or `immersive-vr`.
