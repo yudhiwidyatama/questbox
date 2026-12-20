@@ -60,6 +60,29 @@ test('hooks travel sideways across the body; uppercuts rise', () => {
   }
 });
 
+test('hook form: elbow up at shoulder height, ~90° bend, no wide wind-up, no elbow snap', () => {
+  for (const s of ['L', 'R']) {
+    const name = `hook-${s}`, sx = s === 'L' ? -1 : 1;
+    const j = impact(name);
+    const sh = j.shoulder[s], el = j.elbow[s], gl = j.glove[s];
+    assert.ok(Math.abs(el[1] - sh[1]) < 0.08, `${name}: elbow ${el[1].toFixed(2)} vs shoulder ${sh[1].toFixed(2)}`);
+    const u = [el[0] - sh[0], el[1] - sh[1], el[2] - sh[2]], f = [gl[0] - el[0], gl[1] - el[1], gl[2] - el[2]];
+    const cos = (u[0] * f[0] + u[1] * f[1] + u[2] * f[2]) / (Math.hypot(...u) * Math.hypot(...f));
+    const bend = Math.acos(cos) * 180 / Math.PI; // 0 = straight arm
+    assert.ok(bend > 60 && bend < 115, `${name}: elbow bend ${bend.toFixed(0)}°`);
+    assert.ok(Math.abs(f[1]) < 0.12, `${name}: forearm roughly horizontal`);
+    // the glove never swings out wider than ~0.2 m beyond its guard position
+    const guardX = at('guard', 0).glove[s][0];
+    let prevElbow = null;
+    for (let t = 0; t <= moveDuration(MOVES[name]); t += 1 / 120) {
+      const k = at(name, t);
+      assert.ok((k.glove[s][0] - guardX) * sx < 0.2, `${name} t=${t.toFixed(2)}: wind-up too wide`);
+      if (prevElbow) assert.ok(dist(prevElbow, k.elbow[s]) < 0.06, `${name} t=${t.toFixed(2)}: elbow jumped`);
+      prevElbow = k.elbow[s];
+    }
+  }
+});
+
 test('defence moves: duck lowers the head, slips move it sideways', () => {
   assert.ok(guard.head[1] - impact('duck').head[1] > 0.15);
   assert.ok(impact('slip-R').head[0] - guard.head[0] > 0.08);

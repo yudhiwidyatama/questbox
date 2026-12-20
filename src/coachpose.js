@@ -43,15 +43,20 @@ function punch(kind, side) {
     };
   }
   if (kind === 'hook') {
-    const hint = [s * 0.4, 1, -0.6];
+    // Elbow lifts out to the side to about shoulder height, the forearm stays roughly horizontal
+    // (~90° at the elbow) and the hip/shoulder turn carries the glove through a short arc. No wide
+    // wind-up. Guard frames keep the default elbow-down hint; samplePose blends the hint in and out.
+    const hint = [s * 1, -0.05, -0.2];
+    const down = ELBOW_DOWN(s);
     return {
-      impact: 0.3,
+      impact: 0.28,
       frames: [
-        kf(0, ...pair(g, {}, hint)),
-        kf(0.12, ...pair([s * 0.36, 0.07, 0.32], yaw(-0.15), hint)),
-        kf(0.3, ...pair([-s * 0.06, 0.06, 0.48], yaw(0.55), hint)),
-        kf(0.38, ...pair([-s * 0.09, 0.06, 0.44], yaw(0.5), hint)),
-        kf(0.62, ...pair(g, {}, hint)),
+        kf(0, ...pair(g, {}, down)),
+        kf(0.1, ...pair([s * 0.17, 0.1, 0.27], yaw(-0.12), hint)),
+        kf(0.2, ...pair([s * 0.13, 0.09, 0.44], yaw(0.3), hint)),
+        kf(0.28, ...pair([-s * 0.02, 0.08, 0.47], yaw(0.6), hint)),
+        kf(0.36, ...pair([-s * 0.05, 0.08, 0.44], yaw(0.55), hint)),
+        kf(0.62, ...pair(g, {}, down)),
       ],
     };
   }
@@ -131,7 +136,11 @@ export function samplePose(move, t) {
       for (const key of Object.keys(NEUTRAL_BODY)) body[key] = lerp(a.body[key], b.body[key], k);
       return {
         L: lerp3(a.L, b.L, k), R: lerp3(a.R, b.R, k), body,
-        hint: { L: b.hint.L || a.hint.L || ELBOW_DOWN(-1), R: b.hint.R || a.hint.R || ELBOW_DOWN(1) },
+        // blend the elbow bend direction too, so the elbow never snaps between keyframes
+        hint: {
+          L: lerp3(a.hint.L || ELBOW_DOWN(-1), b.hint.L || ELBOW_DOWN(-1), k),
+          R: lerp3(a.hint.R || ELBOW_DOWN(1), b.hint.R || ELBOW_DOWN(1), k),
+        },
       };
     }
   }
