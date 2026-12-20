@@ -50,6 +50,20 @@ WebXR needs **HTTPS**. The easiest option is GitHub Pages:
 
 Clear about 1.5 m × 1.5 m around you. You can play with controllers (recommended, for haptics) or hand tracking.
 
+### Pausing, quitting and leaving VR
+
+| You want to… | Do this |
+|---|---|
+| **Pause** mid-workout | Press **A, B, X or Y**, *or* hold either glove on the small **⏸ pad at your left hip** for about 0.6 s |
+| Resume | Punch **RESUME** in the pause menu. A 3‑2‑1 countdown runs before targets move again |
+| Start the workout over | **RESTART** in the pause menu |
+| End the workout | **QUIT** in the pause menu, which returns you to the workout menu |
+| Leave VR / back to the web page | **EXIT VR** pad (pause menu, workout menu, results screen), or the **left ≡ menu button**, or a left‑hand palm pinch with hand tracking |
+| Open the Quest system menu | **Short press** the Meta (Oculus) button. The game pauses automatically and shows the pause menu when you return |
+| Recenter | **Hold** the Meta button. This is Quest's recenter gesture, not the menu. The game re‑anchors the targets in front of you |
+
+Trigger and grip are never used for pausing, so a tight fist while punching won't pause the game by accident.
+
 ## Play on a PC / laptop (no headset)
 
 Click **Play on PC (Joy-Con / keyboard)** on the start page. The Quest VR/MR modes are unchanged.
@@ -160,6 +174,7 @@ src/pcmode.js           PC input: Joy-Cons or keyboard → game actions, sparrin
 src/coachpose.js        coach keyframes, 2-bone IK, beat-synced timeline (pure logic)
 src/coach.js            Three.js coach mannequin, small canvas viewer, technique tips
 src/coachvoice.js       spoken coach: phrases, combo call-out timing, priorities/cooldowns (pure logic)
+src/xrinput.js          in-VR pause controls: A/B/X/Y edge detection, hold-to-pause hip pad (pure logic)
 test/                   unit tests, full-workout simulations (VR + synthetic Joy-Con IMU), smoke tests
 ```
 
@@ -183,7 +198,9 @@ npm test
 * `coachvoice.test.js`: move wording, verbosity levels, cooldowns, priorities (interrupt / wait / expire),
   and for every workout: each combo call-out finishes before its combo starts, there's no overlapping speech, and every round is announced.
 * `smoke.test.js`: boots `main.js` with mocked Three.js, DOM, audio and speech. It runs a full demo workout (checking the spoken
-  round cue, call-outs, rest tip and final summary) and a full PC keyboard workout (100 % expected) through the real game loop, plus pause handling.
+  round cue, call-outs, rest tip and final summary) and a full PC keyboard workout (100 % expected) through the real game loop, plus pause handling
+  and the VR pause menu (pause, 3‑2‑1 resume, restart, quit).
+* `xrinput.test.js`: pause buttons fire once per press (trigger/grip ignored), and the hip pad needs a deliberate hold.
 
 The Joy-Con tests use simulated sensor data. Thresholds in `GT` (`src/gestures.js`) and `PCW`
 (`src/pcjudge.js`) may need tuning after playing with real Joy-Cons.

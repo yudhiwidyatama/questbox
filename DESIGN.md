@@ -67,7 +67,10 @@ RNG so each workout is repeatable.
 
 * Stationary play, ~1.5 × 1.5 m area; targets never require stepping.
 * Mixed-reality (passthrough) mode by default on Quest 3 so you see your room.
-* Rest periods every round; pause on headset removal (`visibilitychange`).
+* Rest periods every round; pause on headset removal or system menu (`visibilitychange`). No auto-resume: the pause menu stays up.
+* In-VR pause: A/B/X/Y (`buttons[4]/[5]`, edge-triggered) or a 0.6 s hold on a hip pad, which works for hand tracking.
+  The menu has Resume (3‑2‑1 countdown), Restart, Quit and Exit VR (`XRSession.end()`). Exit VR pads also appear on the menu and results screens.
+* Meta long-press = system recenter → `reset` on the reference space → re-calibrate the stage to the new head pose.
 * No artificial locomotion – no motion sickness triggers.
 
 ## 7. PC mode (Joy-Con / keyboard)
