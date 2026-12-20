@@ -1,49 +1,46 @@
-// Three.js rendering of the animated coach (see coachpose.js for the animation logic).
+// Three.js rendering of the animated coach ("Coach Kai", see coachmodel.js for the character
+// and coachpose.js for the animation logic).
 import * as THREE from 'three';
 import { CoachTimeline, solveSkeleton, samplePose, MOVES, moveDuration } from './coachpose.js';
+import { buildCoachModel, poseCoach, FaceAnimator } from './coachmodel.js';
 
-const UP = new THREE.Vector3(0, 1, 0);
-const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpD = new THREE.Vector3();
-
-function limb(radius, mat) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 0.9, 1, 12), mat);
-  return m;
-}
-
-/** Place a unit-height cylinder between two points. */
-function stretch(mesh, a, b) {
-  tmpA.set(a[0], a[1], a[2]); tmpB.set(b[0], b[1], b[2]);
-  tmpD.subVectors(tmpB, tmpA);
-  const l = tmpD.length() || 1e-3;
-  mesh.position.copy(tmpA).addScaledVector(tmpD, 0.5);
-  mesh.scale.set(1, l, 1);
-  mesh.quaternion.setFromUnitVectors(UP, tmpD.multiplyScalar(1 / l));
-}
+const MODEL_CACHE = new Map(); // geometry arrays are shared between coaches with the same gloves
 
 export class Coach {
   constructor({ colorL = 0x2f8bff, colorR = 0xff7a1a } = {}) {
     this.group = new THREE.Group();
     this.timeline = new CoachTimeline();
-    const skin = new THREE.MeshStandardMaterial({ color: 0xc89070, roughness: 0.7 });
-    const shirt = new THREE.MeshStandardMaterial({ color: 0x1e2a48, roughness: 0.8 });
-    const shorts = new THREE.MeshStandardMaterial({ color: 0xd03040, roughness: 0.8 });
-    const gloveMat = { L: new THREE.MeshStandardMaterial({ color: colorL, emissive: colorL, emissiveIntensity: 0.35 }),
-      R: new THREE.MeshStandardMaterial({ color: colorR, emissive: colorR, emissiveIntensity: 0.35 }) };
-    this.torso = limb(0.15, shirt);
-    this.pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.2), shorts);
-    this.head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 14), skin);
-    this.neck = limb(0.045, skin);
-    this.parts = { upper: {}, fore: {}, glove: {}, thigh: {}, shin: {}, shoulderBall: {} };
-    for (const s of ['L', 'R']) {
-      this.parts.upper[s] = limb(0.05, skin);
-      this.parts.fore[s] = limb(0.042, skin);
-      this.parts.glove[s] = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), gloveMat[s]);
-      this.parts.thigh[s] = limb(0.075, shorts);
-      this.parts.shin[s] = limb(0.055, skin);
-      this.parts.shoulderBall[s] = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), shirt);
-    }
-    this.group.add(this.torso, this.pelvis, this.head, this.neck);
-    for (const k of Object.keys(this.parts)) for (const s of ['L', 'R']) this.group.add(this.parts[k][s]);
+    const key = `${colorL}|${colorR}`;
+    if (!MODEL_CACHE.has(key)) MODEL_CACHE.set(key, buildCoachModel({ colorL, colorR }));
+    const m = MODEL_CACHE.get(key);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(m.positions, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(m.normals, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(m.colors, 3));
+    geo.setAttribute('skinIndex', new THREE.BufferAttribute(m.skinIndex, 4));
+    geo.setAttribute('skinWeight', new THREE.BufferAttribute(m.skinWeight, 4));
+    geo.setIndex(new THREE.BufferAttribute(m.index, 1));
+    // Flat rig: every bone is a direct child of the mesh and is posed in coach space.
+    this.bones = m.bones.map((b) => {
+      const bone = new THREE.Bone();
+      bone.name = b.name;
+      bone.position.set(b.rest[0], b.rest[1], b.rest[2]);
+      bone.quaternion.set(b.restQ[0], b.restQ[1], b.restQ[2], b.restQ[3]);
+      return bone;
+    });
+    const inverses = m.bones.map((b) => new THREE.Matrix4().compose(
+      new THREE.Vector3(b.rest[0], b.rest[1], b.rest[2]),
+      new THREE.Quaternion(b.restQ[0], b.restQ[1], b.restQ[2], b.restQ[3]),
+      new THREE.Vector3(1, 1, 1)).invert());
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0 });
+    this.mesh = new THREE.SkinnedMesh(geo, mat);
+    for (const bone of this.bones) this.mesh.add(bone);
+    this.mesh.bind(new THREE.Skeleton(this.bones, inverses), new THREE.Matrix4());
+    this.mesh.frustumCulled = false; // skinned bounds move with the pose
+    this.mesh.name = 'coach';
+    this.group.add(this.mesh);
+    this.faceAnim = new FaceAnimator();
+    this.clock = () => (globalThis.performance?.now?.() ?? Date.now()) / 1000;
     this.current = 'guard';
     this.update(0);
   }
@@ -51,19 +48,22 @@ export class Coach {
   /** Show a pose (output of samplePose / CoachTimeline). */
   setPose(pose) {
     const j = solveSkeleton(pose);
-    stretch(this.torso, j.hip, j.chest);
-    this.pelvis.position.set(j.hip[0], j.hip[1], j.hip[2]);
-    stretch(this.neck, j.chest, j.head);
-    this.head.position.set(j.head[0], j.head[1], j.head[2]);
-    for (const s of ['L', 'R']) {
-      stretch(this.parts.upper[s], j.shoulder[s], j.elbow[s]);
-      stretch(this.parts.fore[s], j.elbow[s], j.glove[s]);
-      this.parts.glove[s].position.set(j.glove[s][0], j.glove[s][1], j.glove[s][2]);
-      this.parts.shoulderBall[s].position.set(j.shoulder[s][0], j.shoulder[s][1], j.shoulder[s][2]);
-      stretch(this.parts.thigh[s], [j.hip[0] + (s === 'L' ? -0.1 : 0.1), j.hip[1], j.hip[2]], j.knee[s]);
-      stretch(this.parts.shin[s], j.knee[s], j.foot[s]);
+    const T = poseCoach(j, pose, this.faceAnim.update(this.clock()));
+    this.lastJoints = j;
+    for (let i = 0; i < T.length; i++) {
+      const b = this.bones[i], t = T[i];
+      b.position.set(t.p[0], t.p[1], t.p[2]);
+      b.quaternion.set(t.q[0], t.q[1], t.q[2], t.q[3]);
+      b.scale.set(t.s[0], t.s[1], t.s[2]);
     }
   }
+
+  /** Facial expression for a few seconds: 'happy' | 'focus' | 'shout' | 'neutral'. */
+  express(name, seconds = 1.5) { this.faceAnim.express(name, seconds, this.clock()); }
+  /** Default expression (e.g. 'focus' during workouts). */
+  setMood(name) { this.faceAnim.setBase(name); }
+  /** Animate the mouth while a line is spoken. */
+  talk(seconds) { this.faceAnim.talk(seconds, this.clock()); }
 
   /** Advance the shadow-boxing timeline to `now` (any clock, e.g. song time). */
   update(now) {
@@ -96,8 +96,8 @@ export class CoachViewer {
     floor.rotation.x = -Math.PI / 2;
     this.scene.add(floor);
     this.camera = new THREE.PerspectiveCamera(32, canvas.width / canvas.height, 0.1, 20);
-    this.camera.position.set(0.55, 1.35, 3.1);
-    this.camera.lookAt(0, 1.0, 0);
+    this.camera.position.set(0.6, 1.25, 3.5);
+    this.camera.lookAt(0, 0.98, 0);
     this.coach = new Coach();
     this.scene.add(this.coach.group);
     this.mode = null;

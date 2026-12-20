@@ -34,7 +34,7 @@ const MOCK_THREE = `
   ${['Scene', 'Color', 'PerspectiveCamera', 'HemisphereLight', 'DirectionalLight', 'Group', 'Mesh', 'CircleGeometry',
     'MeshStandardMaterial', 'GridHelper', 'CylinderGeometry', 'BoxGeometry', 'MeshBasicMaterial', 'Fog', 'RingGeometry',
     'SphereGeometry', 'TorusGeometry', 'ConeGeometry', 'Clock', 'Vector3', 'CanvasTexture', 'PlaneGeometry', 'Sprite',
-    'SpriteMaterial', 'BufferGeometry', 'BufferAttribute', 'PointsMaterial', 'Points', 'SRGBColorSpace', 'MathUtils']
+    'SpriteMaterial', 'SkinnedMesh', 'Bone', 'Skeleton', 'Matrix4', 'Quaternion', 'BufferGeometry', 'BufferAttribute', 'PointsMaterial', 'Points', 'SRGBColorSpace', 'MathUtils']
     .map((n) => `export const ${n} = A('${n}');`).join('\n')}
 `;
 
