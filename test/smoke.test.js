@@ -141,6 +141,47 @@ test('PC keyboard mode plays a full workout through the real game loop', () => {
   assert.equal(qb.state.pc, false);
 });
 
+test('VR pause menu: pause, 3-2-1 resume, restart and quit', () => {
+  const qb = globalThis.questbox;
+  qb.exitPlay();
+  qb.state.workoutId = 'warmup';
+  qb.startDemo();
+  let t = 0;
+  qb.audio.songTime = () => t;
+  qb.audio.stopMusic();
+  for (; t < 5; t += 1 / 30) globalThis.__loop();
+  qb.openPauseMenu();
+  assert.equal(qb.state.paused, true);
+  assert.equal(qb.state.pauseMenu, true);
+  assert.ok(qb.pausePads.slice(0, 3).every((p) => p.panel.mesh.visible === true), 'resume/restart/quit pads shown');
+  const next = qb.state.nextEvent;
+  for (let i = 0; i < 30; i++) { t += 1 / 30; globalThis.__loop(); }
+  assert.equal(qb.state.nextEvent, next, 'no targets spawn while paused');
+  // Resume → 3 s countdown, still paused, then play continues
+  qb.pausePads[0].action();
+  assert.equal(qb.state.pauseMenu, false);
+  assert.equal(qb.state.paused, true, 'countdown before resuming');
+  assert.ok(qb.state.resumeAt !== null);
+  qb.state.resumeAt = 0; // fast-forward the countdown
+  globalThis.__loop();
+  assert.equal(qb.state.paused, false, 'resumed after countdown');
+  assert.equal(qb.state.mode, 'playing');
+  // Restart from the pause menu
+  qb.openPauseMenu();
+  qb.pausePads[1].action();
+  assert.equal(qb.state.mode, 'playing');
+  assert.equal(qb.state.paused, false);
+  assert.equal(qb.state.pauseMenu, false);
+  assert.equal(qb.scorer.total, 0, 'restarted with a fresh score');
+  // Quit to the workout menu
+  qb.openPauseMenu();
+  qb.pausePads[2].action();
+  assert.equal(qb.state.mode, 'menu');
+  assert.equal(qb.state.paused, false);
+  assert.equal(qb.state.pauseMenu, false);
+  qb.exitPlay();
+});
+
 test('pausing in PC mode freezes judging', () => {
   const qb = globalThis.questbox;
   qb.pc.setMode('keyboard');
