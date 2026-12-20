@@ -164,7 +164,18 @@ function wrapLines(ctx, text, maxW) {
   if (line) lines.push(line);
   return lines.slice(0, 3);
 }
+const CHEERS = new Set([...Object.values(STREAKS), 'Rest. Breathe.']);
+const CORRECTIONS = new Set(Object.values(FEEDBACK));
+/** The coach's face reacts to what it says: cheers smile, corrections shout. */
+function coachMoodFor(text) {
+  if (CHEERS.has(text) || /^(Workout complete|Done!)/.test(text)) return 'happy';
+  if (CORRECTIONS.has(text)) return 'shout';
+  return null;
+}
 function showCaption(text) {
+  arenaCoach.talk(estimateDuration(text, voice.rate));
+  const mood = coachMoodFor(text);
+  if (mood) arenaCoach.express(mood, Math.max(1.2, estimateDuration(text, voice.rate) + 0.4));
   if (state.mode !== 'playing') return;
   captionUntil = clock.elapsedTime + Math.max(1.6, estimateDuration(text, voice.rate) + 0.6);
   caption.mesh.visible = true;
@@ -497,6 +508,7 @@ function onSuccess(o, info, hand) {
   if (o.ev.type === 'punch') {
     const r = scorer.punchHit(info.speed, info.timingError);
     const label = r.perfect ? 'PERFECT' : r.power ? 'POWER' : 'GOOD';
+    if (r.perfect) arenaCoach.express('happy', 0.7);
     feedback(`${label} +${r.points}`, r.perfect ? CSS.perfect : r.power ? CSS.good : '#ffffff', p);
     sparks.burst(p, o.ev.hand === 'L' ? COLORS.L : COLORS.R, r.power ? 22 : 12);
     haptic(hand, r.power ? 1.0 : 0.6, r.power ? 70 : 40);
@@ -730,6 +742,7 @@ function startWorkout(id) {
   clearObjects();
   scorer.reset();
   arenaCoach.clear();
+  arenaCoach.setMood('focus');
   state.actions = [];
   state.pauseMenu = false; state.resumeAt = null;
   if (state.paused) setPaused(false);
@@ -1202,6 +1215,7 @@ function initLearnDom() {
     const token = ++readToken;
     const next = (i) => {
       if (token !== readToken || i >= lines.length || voice.level === 'off') return;
+      viewer?.coach.talk(estimateDuration(spoken(lines[i]), 1.0));
       audio.speak(spoken(lines[i]), { interrupt: i === 0, rate: 1.0, onEnd: () => setTimeout(() => next(i + 1), 250) });
     };
     next(0);

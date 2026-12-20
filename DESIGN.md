@@ -110,6 +110,14 @@ New players often know only one punch, so a 3D coach demonstrates the moves (sim
 - **In workouts**: the coach stands front-right and performs every upcoming object's move so that its impact lands on the beat.
 - The coach mirrors you: the blue glove is on the screen-left and copies your left hand. A slip toward the open side is shown away from the wall.
 - Animation is keyframed glove targets relative to the chest, plus body yaw, dip, shift and tilt, solved with analytic two-bone IK for the arms and legs.
+- **Character (Coach Kai)**: an original stylised design. The large head gives a friendly, readable silhouette at 3 m, and the face uses simple shapes
+  that stay crisp in VR without textures. Everything is generated procedurally as one `SkinnedMesh` with vertex colours
+  (≈ 20k vertices, 40k triangles, 1 draw call, well inside Quest's draw-call budget).
+  - The rig is flat: 19 bones, each posed directly in coach space from the IK joints.
+    Each limb rotation is the shortest "swing" from its parent's frame, so there's no twist flipping and no candy-wrapper joints.
+    Bones carry VRM humanoid names.
+  - Face bones: the eyes scale for blinks and squints, a hinged "D" mouth opens for speech, and the brows tilt and raise. Presets are neutral, focus, happy and shout.
+  - The shoes stay planted on the floor even when the leg IK can't quite reach its target.
 
 Technique cues used:
 - **Jab**: lead hand straight out from the chin, fist rotating palm-down, quick snap back, rear hand guarding the face.
