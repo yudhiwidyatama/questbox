@@ -118,6 +118,14 @@ The coach faces you like a mirror: the **blue** glove is your left hand, the **o
 During workouts, the coach stands to the side and **shadow-boxes every upcoming move on the beat**, so you can copy it.
 This works in Quest VR/MR, PC and demo modes. Untick *Show shadow-boxing coach* to hide it.
 
+**Coach Kai** is an original stylised character made for QuestBox. It has a big friendly head, a simple expressive face, a sweatband, a tank top and real boxing gloves.
+It is generated entirely in code (`src/coachmodel.js`), so there are no model files or licences to manage. It is one smooth skinned mesh: about 20k vertices,
+40k triangles, 19 bones and **one draw call**.
+* **Face**: blinks every few seconds and moves its lips while it speaks. Its expression changes with the workout: focused while you box,
+  a smile on PERFECT hits and streaks, and a shout ("Guard up!") on corrections.
+* **Body**: punches, hooks, ducks and slips bend smoothly at the shoulders, elbows and knees. The head keeps facing you while the body rotates.
+* `node tools/render-coach.mjs preview.png` renders a contact sheet of poses and expressions in Node with a small CPU rasterizer. No browser or GPU is needed.
+
 ### Coach voice
 
 The coach talks to you, using the browser's built-in speech synthesis (Web Speech API):
@@ -172,7 +180,9 @@ src/gestures.js         IMU calibration + punch / duck / slip / guard detection
 src/pcjudge.js          timing-based judging for PC play
 src/pcmode.js           PC input: Joy-Cons or keyboard → game actions, sparring tune-up, sensitivity
 src/coachpose.js        coach keyframes, 2-bone IK, beat-synced timeline (pure logic)
-src/coach.js            Three.js coach mannequin, small canvas viewer, technique tips
+src/coach.js            Three.js coach (skinned mesh wrapper), small canvas viewer, technique tips
+src/coachmodel.js       Coach Kai: procedural character mesh, skin weights, rig, face animation, CPU skinning (pure logic)
+tools/render-coach.mjs  preview renderer for the coach (CPU rasterizer → PNG)
 src/coachvoice.js       spoken coach: phrases, combo call-out timing, priorities/cooldowns (pure logic)
 src/xrinput.js          in-VR pause controls: A/B/X/Y edge detection, hold-to-pause hip pad (pure logic)
 test/                   unit tests, full-workout simulations (VR + synthetic Joy-Con IMU), smoke tests
@@ -193,6 +203,8 @@ npm test
   Expected accuracy is ≥ 95 % lenient and ≥ 90 % strict, and late or wrong punches are rejected.
   Sparring tune-up: a weak puncher (1.0–1.5 g) scores about 11 % with the defaults and 100 % after the tune-up, with ducks and slips still clean.
   A strong puncher's threshold stays capped at 1.6 g.
+* `coachmodel.test.js`: mesh validity and budget, the bind pose matches exactly, gloves stay on the IK targets and no edge over-stretches in
+  every move, the face rig (blink, mouth, brows), the head facing the player, and the face animator (lip movement, blinks, expressions timing out).
 * `coach.test.js`: IK bone lengths and reach, every move starting and ending in guard, jab and cross extending,
   hooks sweeping sideways, uppercuts rising, and impact landing exactly on the scheduled beat.
 * `coachvoice.test.js`: move wording, verbosity levels, cooldowns, priorities (interrupt / wait / expire),
