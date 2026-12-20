@@ -11,6 +11,7 @@ import { judgePunch, judgeBody, blockOk, missDue } from './pcjudge.js';
 import { Coach, CoachViewer, LESSONS } from './coach.js';
 import { moveForEvent } from './coachpose.js';
 import { VoiceCoach, WorkoutCaller, FEEDBACK, STREAKS, PRIO, estimateDuration } from './coachvoice.js';
+import { ButtonEdges, HoldPad } from './xrinput.js';
 
 const { SPEED, LOOKAHEAD, DEF_WINDOW, MISS_AFTER } = L;
 const JOYCON_LATENCY = 0.02; // s – typical Bluetooth input delay, subtracted from Joy-Con actions
@@ -131,6 +132,8 @@ const state = {
   result: null,
   pc: false,             // PC browser mode (Joy-Con or keyboard), no XR
   actions: [],           // queued PC actions with song time `t`
+  pauseMenu: false,      // VR pause menu open
+  resumeAt: null,        // clock time when the 3-2-1 resume countdown ends
   coachOn: localStorage.getItem('questbox.coach') !== '0',
 };
 const pc = new PCInput();
@@ -292,6 +295,42 @@ function makePad(label, sub, color, action) {
 const menuPads = Object.values(WORKOUTS).map((w) => makePad(w.name, `${w.minutes} min · ${w.bpm} BPM`, '#3a6cff', () => startWorkout(w.id)));
 const resultPads = [makePad('AGAIN', 'punch to restart', '#7dff8a', () => startWorkout(state.workoutId)),
   makePad('MENU', 'choose workout', '#4da3ff', () => showMenu())];
+// leave VR from inside the headset (the Quest system menu isn't needed)
+const exitPads = { menu: makePad('EXIT VR', 'back to browser', '#ff4d6a', () => exitXR()),
+  results: makePad('EXIT VR', 'back to browser', '#ff4d6a', () => exitXR()) };
+// in-workout pause menu (A/B/X/Y, the hip pad, or opening the Meta menu)
+const pausePads = [
+  makePad('RESUME', '3-2-1 then go', '#7dff8a', () => resumeFromMenu()),
+  makePad('RESTART', 'same workout', '#ffe14d', () => { closePauseMenu(); startWorkout(state.workoutId); }),
+  makePad('QUIT', 'choose workout', '#4da3ff', () => { closePauseMenu(); setPaused(false); showMenu(); }),
+  makePad('EXIT VR', 'back to browser', '#ff4d6a', () => { closePauseMenu(); exitXR(); }),
+];
+const pausePanel = new CanvasPanel(1.0, 0.24, 800);
+pausePanel.draw('paused', (ctx, W, H) => {
+  roundRect(ctx, 4, 4, W - 8, H - 8, 30, 'rgba(10,14,30,0.85)', '#ffe14d');
+  ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+  ctx.font = 'bold 90px system-ui, sans-serif';
+  ctx.fillText('PAUSED', W / 2, H * 0.55);
+  ctx.font = '36px system-ui, sans-serif'; ctx.fillStyle = '#b8c4e0';
+  ctx.fillText('Punch a pad · A / B / X / Y resumes', W / 2, H * 0.86);
+});
+stage.add(pausePanel.mesh);
+// small pad by the left hip: hold a glove on it to pause (works with hand tracking too)
+const hipPad = new CanvasPanel(0.16, 0.16, 800);
+const hipHold = new HoldPad(0.6);
+function drawHipPad(fill) {
+  hipPad.draw(`hip${Math.round(fill * 10)}`, (ctx, W, H) => {
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, W / 2 - 6, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(10,14,30,0.75)'; ctx.fill();
+    ctx.lineWidth = 10; ctx.strokeStyle = '#26324f'; ctx.stroke();
+    if (fill > 0) { ctx.beginPath(); ctx.arc(W / 2, H / 2, W / 2 - 6, -Math.PI / 2, -Math.PI / 2 + fill * Math.PI * 2); ctx.strokeStyle = '#ffe14d'; ctx.stroke(); }
+    ctx.fillStyle = '#fff'; ctx.fillRect(W * 0.36, H * 0.3, W * 0.09, H * 0.4); ctx.fillRect(W * 0.55, H * 0.3, W * 0.09, H * 0.4);
+  });
+}
+drawHipPad(0);
+hipPad.mesh.visible = false;
+stage.add(hipPad.mesh);
+const pauseButtons = new ButtonEdges();
 
 function layoutUI() {
   const H = state.height;
@@ -302,6 +341,12 @@ function layoutUI() {
   resultsPanel.mesh.position.set(0, H + 0.12, -1.2);
   menuPads.forEach((p, i) => { p.panel.mesh.position.set((i - 1) * 0.38, H - 0.32, -0.5); p.panel.mesh.rotation.x = -0.35; });
   resultPads.forEach((p, i) => { p.panel.mesh.position.set((i - 0.5) * 0.42, H - 0.36, -0.5); p.panel.mesh.rotation.x = -0.35; });
+  exitPads.menu.panel.mesh.position.set(0, H - 0.6, -0.45); exitPads.menu.panel.mesh.rotation.x = -0.5;
+  exitPads.results.panel.mesh.position.set(0, H - 0.64, -0.45); exitPads.results.panel.mesh.rotation.x = -0.5;
+  pausePanel.mesh.position.set(0, H + 0.12, -1.1);
+  pausePads.forEach((p, i) => { p.panel.mesh.position.set((i - 1.5) * 0.36, H - 0.32, -0.5); p.panel.mesh.rotation.x = -0.35; });
+  // left hip, angled up toward the player – away from every target lane
+  hipPad.mesh.position.set(-0.42, H - 0.78, -0.22); hipPad.mesh.rotation.set(-1.0, 0.5, 0);
 }
 layoutUI();
 
@@ -322,6 +367,66 @@ function setVisible(mode) {
   resultsPanel.mesh.visible = res;
   hud.mesh.visible = play;
   banner.mesh.visible = false;
+  const xr = renderer.xr.isPresenting === true;
+  exitPads.menu.panel.mesh.visible = menu && xr;
+  exitPads.results.panel.mesh.visible = res && xr;
+  const pm = mode === 'paused';
+  pausePanel.mesh.visible = pm;
+  pausePads.forEach((p) => { p.panel.mesh.visible = pm; });
+  pausePads[3].panel.mesh.visible = pm && xr;
+  hipPad.mesh.visible = play && xr;
+}
+
+// ---------------------------------------------------------------- pause menu (VR)
+function openPauseMenu() {
+  if (state.mode !== 'playing' || state.pc || state.pauseMenu) return;
+  state.resumeAt = null;
+  setPaused(true);
+  state.pauseMenu = true;
+  state.menuArmedAt = clock.elapsedTime + 0.6; // the glove that paused can't instantly hit a pad
+  setVisible('paused');
+  voice.say('Paused.', { prio: PRIO.critical });
+}
+
+function closePauseMenu() {
+  state.pauseMenu = false;
+  state.resumeAt = null;
+  setVisible(state.mode);
+}
+
+/** Close the menu and count 3-2-1 before the music and targets continue. */
+function resumeFromMenu() {
+  if (!state.pauseMenu) return;
+  closePauseMenu();
+  state.resumeAt = clock.elapsedTime + 3;
+  voice.say('Three, two, one.', { prio: PRIO.critical });
+}
+
+function exitXR() {
+  const s = renderer.xr.getSession?.();
+  if (s) s.end().catch(() => {}); else exitPlay();
+}
+
+/** A/B/X/Y toggles the pause menu while presenting. */
+function pollXRButtons() {
+  if (renderer.xr.isPresenting !== true) return;
+  const pressed = pauseButtons.update(['L', 'R'].map((h) => [h, gloves[h].source?.gamepad || null]));
+  if (!pressed) return;
+  if (state.pauseMenu) resumeFromMenu();
+  else if (state.mode === 'playing' && !state.paused) openPauseMenu();
+}
+
+/** Hold a glove on the hip pad for 0.6 s to pause. */
+function updateHipPad(now) {
+  if (!hipPad.mesh.visible || state.paused) { hipHold.update(now, false); return; }
+  let inside = false;
+  for (const g of Object.values(gloves)) {
+    if (!g.valid) continue;
+    const local = hipPad.mesh.worldToLocal(stage.localToWorld(g.pos.clone()));
+    if (Math.hypot(local.x, local.y) < 0.11 && Math.abs(local.z) < 0.12) inside = true;
+  }
+  if (hipHold.update(now, inside)) { haptic('L', 0.6, 60); openPauseMenu(); }
+  drawHipPad(hipHold.progress(now));
 }
 
 function checkPads(now) {
@@ -608,6 +713,10 @@ function updateRounds(t) {
 // ---------------------------------------------------------------- flow
 function showMenu() {
   audio.stopMusic();
+  audio.stopSpeech();
+  caller = null;
+  state.pauseMenu = false; state.resumeAt = null;
+  if (state.paused) setPaused(false);
   clearObjects();
   state.mode = 'menu';
   state.menuArmedAt = clock.elapsedTime + 0.8;
@@ -622,6 +731,8 @@ function startWorkout(id) {
   scorer.reset();
   arenaCoach.clear();
   state.actions = [];
+  state.pauseMenu = false; state.resumeAt = null;
+  if (state.paused) setPaused(false);
   state.paused = false;
   pc.active = state.pc;
   document.body.classList.remove('paused');
@@ -756,7 +867,14 @@ function frame() {
   if (arenaCoach.group.visible) arenaCoach.update(t);
   updateHead();
   updateGloves(dt);
-  if (state.mode === 'menu' || state.mode === 'results') checkPads(clock.elapsedTime);
+  if (state.mode === 'menu' || state.mode === 'results' || state.pauseMenu) checkPads(clock.elapsedTime);
+  pollXRButtons();
+  if (state.mode === 'playing') updateHipPad(clock.elapsedTime);
+  if (state.resumeAt !== null && state.mode === 'playing') {
+    const left = state.resumeAt - clock.elapsedTime;
+    if (left <= 0) { state.resumeAt = null; banner.mesh.visible = false; setPaused(false); }
+    else showBanner(String(Math.ceil(left)), 'Guard up');
+  }
   if (caption.mesh.visible && (clock.elapsedTime > captionUntil || state.mode !== 'playing')) caption.mesh.visible = false;
   if (state.mode === 'playing' && !state.paused) {
     if (state.pc) updateObjectsPC(t); else updateObjects(t);
@@ -794,11 +912,23 @@ async function enterXR(kind) {
   scene.background = kind === 'ar' ? null : BG;
   scene.fog = kind === 'ar' ? null : FOG;
   await renderer.xr.setSession(session);
-  session.addEventListener('visibilitychange', () => setPaused(session.visibilityState !== 'visible'));
+  // Meta button (short press) opens the system menu and blurs/hides our session:
+  // pause and show the pause menu; the player resumes when ready (no surprise restart).
+  session.addEventListener('visibilitychange', () => {
+    if (session.visibilityState === 'visible') return;
+    if (state.mode === 'playing' && !state.pauseMenu) openPauseMenu();
+    else if (state.pauseMenu) audio.suspend();
+  });
+  // Meta button (long press) recenters the view: re-anchor targets in front of the player.
+  try {
+    renderer.xr.getReferenceSpace()?.addEventListener?.('reset', () => { state.needCalibrate = true; });
+  } catch { /* ignore */ }
   session.addEventListener('end', () => {
     audio.stopMusic();
     audio.stopSpeech();
     caller = null;
+    state.pauseMenu = false; state.resumeAt = null; state.paused = false;
+    pauseButtons.reset();
     clearObjects();
     state.mode = 'idle';
     setVisible('idle');
@@ -852,6 +982,7 @@ function startPC() {
 function exitPlay() {
   audio.stopMusic(); clearObjects();
   caller = null; voice.pending = null; audio.stopSpeech();
+  state.pauseMenu = false; state.resumeAt = null;
   state.mode = 'idle'; state.demo = false; state.pc = false; pc.active = false;
   setPaused(false);
   setVisible('idle'); demoGloves.L.visible = demoGloves.R.visible = false;
@@ -860,7 +991,8 @@ function exitPlay() {
 }
 
 // expose for automation / debugging
-window.questbox = { state, scorer, startDemo, startPC, startWorkout, showMenu, setPaused, exitPlay, audio, pc, voice };
+window.questbox = { state, scorer, startDemo, startPC, startWorkout, showMenu, setPaused, exitPlay, audio, pc, voice,
+  openPauseMenu, resumeFromMenu, pausePads, exitPads, gloves, renderer };
 
 document.addEventListener('visibilitychange', () => {
   if (state.mode !== 'playing') return;
