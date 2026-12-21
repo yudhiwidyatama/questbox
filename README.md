@@ -34,6 +34,9 @@ no sideloading, no store submission.
 | Warm-up | 3 min | 100 | 40 s work / 15 s rest | jabs, crosses, light hooks, ducks |
 | Cardio Boxing | 8 min | 120 | 50 s / 15 s | + hooks, uppercuts, slips, blocks |
 | Knockout HIIT | 12 min | 140 | 60 s / 15 s | fast combos, every obstacle type |
+| Mitt Drills | 3 min | 96 | 45 s work / 20 s rest | repeat one combination per round on focus pads |
+
+**Mitt Drills:** Choose the workout on the start screen or touch its pad in the headset. Repeat jab–cross in round one, add a left hook in round two, then practice left uppercut–right uppercut–left hook–cross in round three. Blue is left; orange is right. Coach cues and the sparse backing beat leave room to hear the next combination. VR gym lane lights fade toward teal during rest; MR keeps passthrough clear.
 
 Choreography is built from standard boxing combos (1-2, 1-2-3, 1-2-5-6, 3-4, slip-counter, duck-counter …).
 See [DESIGN.md](DESIGN.md) for the full design and the reference games it is based on.

@@ -99,3 +99,19 @@ test('calories & grade', () => {
   assert.equal(grade(0.97), 'S');
   assert.equal(grade(0.4), 'D');
 });
+
+test('Mitt Drills repeats one complete pad sequence per work round without defensive obstacles', () => {
+  const plan = generateWorkout('mitts', 42);
+  const work = plan.rounds.filter(r => r.type === 'work');
+  assert.equal(work.length, 3);
+  const expected = ['12', '123', '5632'];
+  work.forEach((round, i) => {
+    const reps = new Map();
+    for (const e of plan.events.filter(e => e.time >= round.start && e.time < round.end)) {
+      assert.equal(e.type, 'punch');
+      reps.set(e.combo, (reps.get(e.combo) || '') + e.token);
+    }
+    assert.ok(reps.size > 1);
+    assert.deepEqual([...new Set(reps.values())], [expected[i]]);
+  });
+});
