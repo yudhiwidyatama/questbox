@@ -49,7 +49,10 @@ export const COMBOS = {
   ],
 };
 
+// A mitt holder repeats a combination so the player can correct the next rep.
+const MITT_SETS = [C('1 2'), C('1 2 3'), C('5 6 3 2')];
 export const WORKOUTS = {
+
   warmup: {
     id: 'warmup', name: 'Warm-up', minutes: 3, bpm: 100,
     work: 40, rest: 15, pools: { easy: 1 }, density: 0.55, intensity: 0.5,
@@ -61,6 +64,10 @@ export const WORKOUTS = {
   hiit: {
     id: 'hiit', name: 'Knockout HIIT', minutes: 12, bpm: 140,
     work: 60, rest: 15, pools: { medium: 0.5, hard: 0.5 }, density: 0.85, intensity: 1.0,
+  },
+  mitts: {
+    id: 'mitts', name: 'Mitt Drills', minutes: 3, bpm: 96,
+    work: 45, rest: 20, intensity: 0.6, density: 1,
   },
 };
 
@@ -127,15 +134,20 @@ export function generateWorkout(workoutId, seed = 1) {
   }
 
   const events = [];
-  let comboIdx = 0;
+  let comboIdx = 0, workIndex = -1;
   for (const round of rounds) {
     if (round.type !== 'work') continue;
+    workIndex++;
     // first full beat strictly inside the round (avoids float edge cases at the boundary)
     let b = Math.floor(round.start / beat + 1e-6) + 1;
     const lastBeat = Math.floor((round.end - 1) / beat);
     while (b < lastBeat) {
-      const pool = COMBOS[pickPool(w.pools, r)];
-      const combo = pool[Math.floor(r() * pool.length)];
+      let combo;
+      if (w.id === 'mitts') combo = MITT_SETS[workIndex % MITT_SETS.length];
+      else {
+        const pool = COMBOS[pickPool(w.pools, r)];
+        combo = pool[Math.floor(r() * pool.length)];
+      }
       const comboEnd = b + combo.len;
       if (comboEnd > lastBeat) break;
       for (const [tok, off] of combo.steps) {

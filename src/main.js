@@ -42,6 +42,7 @@ sun.position.set(1, 3, 2);
 scene.add(sun);
 
 // Virtual gym (hidden in mixed reality so you see your room)
+const laneMaterial = new THREE.MeshBasicMaterial({ color: 0x3a6cff });
 const env = new THREE.Group();
 scene.add(env);
 {
@@ -74,7 +75,7 @@ scene.add(env);
   }
   // neon lane lights leading to the player
   for (const x of [-0.9, 0.9]) {
-    const lane = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, 10), new THREE.MeshBasicMaterial({ color: 0x3a6cff }));
+    const lane = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, 10), laneMaterial);
     lane.position.set(x, 0.01, -5);
     env.add(lane);
   }
@@ -199,6 +200,7 @@ const voice = new VoiceCoach({
 });
 audio.setVoice(localStorage.getItem('questbox.voiceName') || '');
 let caller = null;      // WorkoutCaller for the running workout
+const roundMisses = new Map();
 let missRun = 0;        // consecutive misses (for a calm "find the beat" reminder)
 
 /** Spoken correction, throttled per mistake type. */
@@ -381,7 +383,7 @@ function layoutUI() {
   banner.mesh.position.set(0, H + 0.1, -2.2);
   titlePanel.mesh.position.set(0, H + 0.12, -1.1);
   resultsPanel.mesh.position.set(0, H + 0.12, -1.2);
-  menuPads.forEach((p, i) => { p.panel.mesh.position.set((i - 1) * 0.38, H - 0.32, -0.5); p.panel.mesh.rotation.x = -0.35; });
+  menuPads.forEach((p, i) => { p.panel.mesh.position.set((i - (menuPads.length - 1) / 2) * 0.35, H - 0.32, -0.5); p.panel.mesh.rotation.x = -0.35; });
   resultPads.forEach((p, i) => { p.panel.mesh.position.set((i - 0.5) * 0.42, H - 0.36, -0.5); p.panel.mesh.rotation.x = -0.35; });
   tunePad.panel.mesh.position.set(-0.2, H - 0.6, -0.45);
   cancelPad.panel.mesh.position.set(-0.2, H - 0.65, -0.42);
@@ -405,6 +407,7 @@ titlePanel.draw('title', (ctx, W, H) => {
 });
 
 function setVisible(mode) {
+  if (mode !== 'playing') laneMaterial.color.setHex(0x3a6cff);
   const menu = mode === 'menu', play = mode === 'playing', res = mode === 'results';
   titlePanel.mesh.visible = menu;
   menuPads.forEach((p) => { p.panel.mesh.visible = menu; });
@@ -504,7 +507,9 @@ function spawn(ev) {
   const group = new THREE.Group();
   const base = toV3(L.basePos(ev, state.height));
   if (ev.type === 'punch') {
-    group.add(new THREE.Mesh(G.orb, M[ev.hand]));
+    const target = new THREE.Mesh(G.orb, M[ev.hand]);
+    if (state.workoutId === 'mitts') target.scale.set(0.94, 1.12, 0.38);
+    group.add(target);
     const dir = requiredDirection(ev.kind, ev.hand);
     if (ev.kind === 'jab') {
       group.add(new THREE.Mesh(G.ring, M.white));
@@ -565,6 +570,10 @@ function onSuccess(o, info, hand) {
 function onMiss(o, why) {
   o.resolved = true;
   scorer.miss();
+  if (o.ev.type === 'punch') {
+    const cue = o.missCue || 'Meet the target on the beat';
+    roundMisses.set(cue, (roundMisses.get(cue) || 0) + 1);
+  }
   const where = o.ev.type === 'punch' || o.ev.type === 'block'
     ? o.group.position : new THREE.Vector3(0, state.height - 0.3, -0.8);
   feedback(why, CSS.bad, where);
@@ -593,8 +602,13 @@ function updateObjects(t) {
           if (!g.valid) continue;
           const r = evaluatePunch({ kind: ev.kind, hand: ev.hand, pos: o.group.position }, g, !state.demo && isController(g.source) ? touchTuning : undefined);
           if (r.hit) { onSuccess(o, { speed: r.speed, timingError: dtBeat }, g.hand); break; }
-          if (r.reason === 'wrong-hand' && !o.hinted) { o.hinted = true; feedback(ev.hand === 'L' ? 'LEFT HAND' : 'RIGHT HAND', CSS[ev.hand], o.group.position); coachFeedback(`hand-${ev.hand}`); }
-          if (r.reason === 'too-slow' && !o.hinted) { o.hinted = true; feedback('FASTER!', '#ffffff', o.group.position); coachFeedback('slow'); }
+          if (r.reason === 'wrong-direction' && !o.hinted) {
+            o.hinted = true;
+            o.missCue = ev.kind === 'jab' ? 'Punch forward' : ev.kind === 'hook' ? 'Sweep across' : 'Punch upward';
+            feedback(o.missCue, '#ffffff', o.group.position); coachFeedback(`kind-${ev.kind}`);
+          }
+          if (r.reason === 'wrong-hand' && !o.hinted) { o.hinted = true; o.missCue = 'Match the target hand'; feedback(ev.hand === 'L' ? 'LEFT HAND' : 'RIGHT HAND', CSS[ev.hand], o.group.position); coachFeedback(`hand-${ev.hand}`); }
+          if (r.reason === 'too-slow' && !o.hinted) { o.hinted = true; o.missCue = 'Check punch speed'; feedback('FASTER!', '#ffffff', o.group.position); coachFeedback('slow'); }
         }
         if (!o.resolved && dtBeat > MISS_AFTER) onMiss(o, 'MISS');
       } else if (dtBeat >= DEF_WINDOW[0]) {
@@ -645,6 +659,7 @@ function updateObjectsPC(t) {
       if (r.result === 'hit') onSuccess(r.obj, { speed: a.speed, timingError: r.dt }, a.hand);
       else if (r.obj && !r.obj.hinted) {
         r.obj.hinted = true;
+        r.obj.missCue = r.result === 'wrong-kind' ? 'Match the punch type' : 'Match the target hand';
         if (r.result === 'wrong-kind') { feedback(`${KIND_LABEL[r.obj.ev.kind]}!`, '#ffffff', r.obj.group.position); coachFeedback(`kind-${r.obj.ev.kind}`); }
         else { feedback(r.obj.ev.hand === 'L' ? 'LEFT HAND' : 'RIGHT HAND', CSS[r.obj.ev.hand], r.obj.group.position); coachFeedback(`hand-${r.obj.ev.hand}`); }
       }
@@ -745,13 +760,19 @@ function updateRounds(t) {
   const beat = plan.beat;
   const workRounds = plan.rounds.filter((r) => r.type === 'work');
   const r = roundAt(plan.rounds, t);
+  if (r !== state.lastRound && r?.type === 'work') roundMisses.clear();
+  if (env.visible && r?.type === 'rest') {
+    const fade = Math.min(1, (t - r.start) / 2, (r.end - t) / 2);
+    laneMaterial.color.setHSL(0.62 - 0.17 * fade, 0.8, 0.60 - 0.18 * fade);
+  } else if (env.visible && r !== state.lastRound) laneMaterial.color.setHex(0x3a6cff);
   if (t < (workRounds[0]?.start ?? 0)) {
     const n = Math.ceil((workRounds[0].start - t) / (beat * 2));
     showBanner(n > 0 ? String(n) : 'GO!', 'Guard up · blue = left, orange = right');
   } else if (r && r.type === 'rest') {
-    showBanner(`REST ${fmt(r.end - t)}`, 'Breathe · shake out your arms');
+    const tip = [...roundMisses].sort((a, b) => b[1] - a[1])[0];
+    showBanner(`REST ${fmt(r.end - t)}`, tip ? `Next round: ${tip[0]}` : 'Breathe · shake out your arms');
   } else if (r && r.type === 'work' && t - r.start < 1.2) {
-    showBanner(`ROUND ${workRounds.indexOf(r) + 1}/${workRounds.length}`, 'FIGHT!');
+    showBanner(`ROUND ${workRounds.indexOf(r) + 1}/${workRounds.length}`, plan.workout.id === 'mitts' ? ['Repeat: jab, cross', 'Add the left hook', 'Uppercuts, left hook, cross'][workRounds.indexOf(r)] : 'FIGHT!');
   } else {
     banner.mesh.visible = false;
   }
@@ -788,13 +809,14 @@ function startWorkout(id) {
   state.plan = generateWorkout(id, Date.now() % 100000);
   state.nextEvent = 0;
   state.speedSum = 0; state.speedSamples = 0;
+  roundMisses.clear();
   state.lastRound = null;
   state.mode = 'playing';
   setVisible('playing');
   missRun = 0;
   audio.stopSpeech();
   caller = new WorkoutCaller(state.plan, voice);
-  audio.startMusic(state.plan.bpm, (st) => roundAt(state.plan.rounds, st)?.type === 'rest', 0.5);
+  audio.startMusic(state.plan.bpm, (st) => roundAt(state.plan.rounds, st)?.type === 'rest', 0.5, id);
 }
 
 function finishWorkout() {

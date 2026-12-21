@@ -1,5 +1,12 @@
 // Procedural workout music + SFX using the Web Audio API (no licensed music needed).
 
+// Four-bit masks, least significant bit = first beat of the bar.
+const GROOVES = {
+  warmup: { kick: 5, offHat: 10, bass: 5 },
+  cardio: { kick: 15, offHat: 15, bass: 15 },
+  hiit:   { kick: 15, offHat: 15, bass: 13 },
+  mitts:  { kick: 5, offHat: 0, bass: 1 }, // leave room for the spoken combinations
+};
 export class AudioEngine {
   constructor() {
     this.ctx = null;
@@ -55,9 +62,10 @@ export class AudioEngine {
    * Start the beat. `restFn(songTime)` returns true during rest rounds (softer music).
    * Song time 0 is `delay` seconds from now.
    */
-  startMusic(bpm, restFn, delay = 0.3) {
+  startMusic(bpm, restFn, delay = 0.3, workout = 'cardio') {
     this.stopMusic();
     this.bpm = bpm;
+    this.groove = GROOVES[workout] || GROOVES.cardio;
     this.restFn = restFn || (() => false);
     this.startAt = this.now + delay;
     this.nextBeat = this.startAt;
@@ -91,11 +99,12 @@ export class AudioEngine {
         if (i % 2 === 0) this._kick(t, 0.5);
         this._pad(t, spb * 2, bar);
       } else {
-        this._kick(t, 1);
+        const mask = 1 << (i % 4);
+        if (this.groove.kick & mask) this._kick(t, 1);
         if (i % 4 === 1 || i % 4 === 3) this._snare(t);
-        this._hat(t + spb / 2, 0.25);
+        if (this.groove.offHat & mask) this._hat(t + spb / 2, 0.25);
         this._hat(t, 0.12);
-        this._bass(t, spb * 0.9, bar, i % 4);
+        if (this.groove.bass & mask) this._bass(t, spb * 0.9, bar, i % 4);
       }
       this.nextBeat += spb;
       this.beatIndex++;
