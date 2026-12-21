@@ -50,6 +50,10 @@ WebXR needs **HTTPS**. The easiest option is GitHub Pages:
 
 Clear about 1.5 m × 1.5 m around you. You can play with controllers (recommended, for haptics) or hand tracking.
 
+### Touch punch sensitivity (VR and Mixed Reality)
+
+Before a workout, touch **TUNE** with a controller. Hold guard still, then throw the prompted straight jab at comfortable workout speed and return to guard. Alternate hands for **6 jabs**. The headset browser saves the minimum hit speed; **BACK** discards unfinished samples and **RESET** restores **1.5 m/s**. This changes Touch hit detection only: hand tracking, PC inputs, direction checks and the **2.0 m/s** power-combo rule are unchanged.
+
 ### Pausing, quitting and leaving VR
 
 | You want to… | Do this |

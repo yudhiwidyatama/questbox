@@ -1,3 +1,4 @@
+import { KEY as TOUCH_KEY, TouchDrill, profile, isController } from './touchtuning.js';
 // QuestBox – rhythm boxing workout for Meta Quest 3 (WebXR + Three.js)
 import * as THREE from 'three';
 import { generateWorkout, roundAt, WORKOUTS } from './choreography.js';
@@ -286,6 +287,31 @@ const titlePanel = new CanvasPanel(1.2, 0.3, 800);
 const resultsPanel = new CanvasPanel(1.0, 0.75, 800);
 stage.add(hud.mesh, banner.mesh, titlePanel.mesh, resultsPanel.mesh);
 
+let touchTuning = profile(localStorage.getItem(TOUCH_KEY));
+let drill;
+function touchMenu(message) {
+  drill = null;
+  showMenu();
+  if (message) { titlePanel.mesh.visible = false; showBanner(message, 'Choose a workout'); }
+}
+function beginDrill() {
+  drill = new TouchDrill();
+  state.mode = 'tuning'; setVisible('tuning');
+}
+function tickDrill(dt) {
+  const hand = drill.hand, g = gloves[hand];
+  const tracked = g.valid && isController(g.source);
+  const result = drill.sample(tracked ? dt : 0, -g.vel.z, g.vel.length());
+  if (result) {
+    touchTuning = result;
+    localStorage.setItem(TOUCH_KEY, String(result.minSpeed));
+    touchMenu(`Hit speed: ${result.minSpeed.toFixed(2)} m/s`);
+  } else {
+    const side = drill.hand === 'L' ? 'Left' : 'Right';
+    showBanner(`${side} jab · ${drill.peaks.length + 1}/6`,
+      !isController(gloves[drill.hand].source) ? 'Pick up both Touch controllers' : 'Hold guard still, then jab forward and return');
+  }
+}
 const pads = []; // punchable buttons
 function makePad(label, sub, color, action) {
   const panel = new CanvasPanel(0.32, 0.22, 1000);
@@ -304,6 +330,11 @@ function makePad(label, sub, color, action) {
 }
 
 const menuPads = Object.values(WORKOUTS).map((w) => makePad(w.name, `${w.minutes} min · ${w.bpm} BPM`, '#3a6cff', () => startWorkout(w.id)));
+const tunePad = makePad('TUNE', 'Touch punches', '#7dff8a', beginDrill);
+const cancelPad = makePad('BACK', 'keep tuning', '#4da3ff', () => touchMenu());
+const resetPad = makePad('RESET', 'default speed', '#ffe14d', () => {
+  touchTuning = profile(null); localStorage.removeItem(TOUCH_KEY); touchMenu('Default hit speed');
+});
 const resultPads = [makePad('AGAIN', 'punch to restart', '#7dff8a', () => startWorkout(state.workoutId)),
   makePad('MENU', 'choose workout', '#4da3ff', () => showMenu())];
 // leave VR from inside the headset (the Quest system menu isn't needed)
@@ -352,7 +383,10 @@ function layoutUI() {
   resultsPanel.mesh.position.set(0, H + 0.12, -1.2);
   menuPads.forEach((p, i) => { p.panel.mesh.position.set((i - 1) * 0.38, H - 0.32, -0.5); p.panel.mesh.rotation.x = -0.35; });
   resultPads.forEach((p, i) => { p.panel.mesh.position.set((i - 0.5) * 0.42, H - 0.36, -0.5); p.panel.mesh.rotation.x = -0.35; });
-  exitPads.menu.panel.mesh.position.set(0, H - 0.6, -0.45); exitPads.menu.panel.mesh.rotation.x = -0.5;
+  tunePad.panel.mesh.position.set(-0.2, H - 0.6, -0.45);
+  cancelPad.panel.mesh.position.set(-0.2, H - 0.65, -0.42);
+  resetPad.panel.mesh.position.set(0.2, H - 0.65, -0.42);
+  exitPads.menu.panel.mesh.position.set(0.2, H - 0.6, -0.45); exitPads.menu.panel.mesh.rotation.x = -0.5;
   exitPads.results.panel.mesh.position.set(0, H - 0.64, -0.45); exitPads.results.panel.mesh.rotation.x = -0.5;
   pausePanel.mesh.position.set(0, H + 0.12, -1.1);
   pausePads.forEach((p, i) => { p.panel.mesh.position.set((i - 1.5) * 0.36, H - 0.32, -0.5); p.panel.mesh.rotation.x = -0.35; });
@@ -379,6 +413,8 @@ function setVisible(mode) {
   hud.mesh.visible = play;
   banner.mesh.visible = false;
   const xr = renderer.xr.isPresenting === true;
+  tunePad.panel.mesh.visible = false; // refreshed each menu frame as controllers connect
+  cancelPad.panel.mesh.visible = resetPad.panel.mesh.visible = mode === 'tuning';
   exitPads.menu.panel.mesh.visible = menu && xr;
   exitPads.results.panel.mesh.visible = res && xr;
   const pm = mode === 'paused';
@@ -555,7 +591,7 @@ function updateObjects(t) {
       if (ev.type === 'punch') {
         for (const g of Object.values(gloves)) {
           if (!g.valid) continue;
-          const r = evaluatePunch({ kind: ev.kind, hand: ev.hand, pos: o.group.position }, g);
+          const r = evaluatePunch({ kind: ev.kind, hand: ev.hand, pos: o.group.position }, g, !state.demo && isController(g.source) ? touchTuning : undefined);
           if (r.hit) { onSuccess(o, { speed: r.speed, timingError: dtBeat }, g.hand); break; }
           if (r.reason === 'wrong-hand' && !o.hinted) { o.hinted = true; feedback(ev.hand === 'L' ? 'LEFT HAND' : 'RIGHT HAND', CSS[ev.hand], o.group.position); coachFeedback(`hand-${ev.hand}`); }
           if (r.reason === 'too-slow' && !o.hinted) { o.hinted = true; feedback('FASTER!', '#ffffff', o.group.position); coachFeedback('slow'); }
@@ -847,7 +883,7 @@ function updateGloves(dt) {
   for (const hand of ['L', 'R']) {
     const g = gloves[hand];
     let obj = state.demo ? demoGloves[hand] : g.obj;
-    if (!obj || (!state.demo && !renderer.xr.isPresenting)) { g.valid = false; continue; }
+    if (!obj || (!state.demo && (!renderer.xr.isPresenting || obj.visible === false))) { g.valid = false; continue; }
     obj.getWorldPosition(tmpV);
     const local = stage.worldToLocal(tmpV);
     if (g.valid && dt > 0 && dt < 0.1) {
@@ -880,6 +916,8 @@ function frame() {
   if (arenaCoach.group.visible) arenaCoach.update(t);
   updateHead();
   updateGloves(dt);
+  if (state.mode === 'menu') tunePad.panel.mesh.visible = renderer.xr.isPresenting === true && (isController(gloves.L.source) || isController(gloves.R.source));
+  if (state.mode === 'tuning') { tickDrill(dt); if (drill) checkPads(clock.elapsedTime); }
   if (state.mode === 'menu' || state.mode === 'results' || state.pauseMenu) checkPads(clock.elapsedTime);
   pollXRButtons();
   if (state.mode === 'playing') updateHipPad(clock.elapsedTime);
@@ -929,12 +967,13 @@ async function enterXR(kind) {
   // pause and show the pause menu; the player resumes when ready (no surprise restart).
   session.addEventListener('visibilitychange', () => {
     if (session.visibilityState === 'visible') return;
+    if (state.mode === 'tuning') touchMenu();
     if (state.mode === 'playing' && !state.pauseMenu) openPauseMenu();
     else if (state.pauseMenu) audio.suspend();
   });
   // Meta button (long press) recenters the view: re-anchor targets in front of the player.
   try {
-    renderer.xr.getReferenceSpace()?.addEventListener?.('reset', () => { state.needCalibrate = true; });
+    renderer.xr.getReferenceSpace()?.addEventListener?.('reset', () => { state.needCalibrate = true; if (state.mode === 'tuning') touchMenu(); });
   } catch { /* ignore */ }
   session.addEventListener('end', () => {
     audio.stopMusic();
