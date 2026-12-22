@@ -13,6 +13,8 @@ import { Coach, CoachViewer, LESSONS } from './coach.js';
 import { moveForEvent } from './coachpose.js';
 import { VoiceCoach, WorkoutCaller, FEEDBACK, STREAKS, PRIO, estimateDuration } from './coachvoice.js';
 import { ButtonEdges, HoldPad } from './xrinput.js';
+import { Beach } from './beach.js';
+import { SCENERIES, resolveScenery, beatPulse } from './beachmath.js';
 
 const { SPEED, LOOKAHEAD, DEF_WINDOW, MISS_AFTER } = L;
 const JOYCON_LATENCY = 0.02; // s – typical Bluetooth input delay, subtracted from Joy-Con actions
@@ -33,15 +35,27 @@ document.getElementById('app').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const BG = new THREE.Color(0x0b0f1a);
 scene.background = BG;
-const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.05, 100);
+// far = 1000 so the beach horizon (sea, islands) is not clipped
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.05, 1000);
 camera.position.set(0, 1.6, 0);
 
-scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x202030, 1.2));
+const hemi = new THREE.HemisphereLight(0xbfd4ff, 0x202030, 1.2);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 1.4);
 sun.position.set(1, 3, 2);
 scene.add(sun);
+// gym lighting, restored when the beach is hidden
+const GYM_LIGHT = { sky: hemi.color.clone(), ground: hemi.groundColor.clone(), hemiI: hemi.intensity,
+  sun: sun.color.clone(), sunI: sun.intensity, sunPos: sun.position.clone() };
 
-// Virtual gym (hidden in mixed reality so you see your room)
+// Tropical beach scenery (default). Hidden in mixed reality so you see your room.
+const beach = new Beach({ hemi, sun });
+scene.add(beach.group);
+let sceneryPref = localStorage.getItem('questbox.scenery') || 'beach-auto';
+if (!SCENERIES.includes(sceneryPref)) sceneryPref = 'beach-auto';
+let passthrough = false; // true while an immersive-ar session runs
+
+// Virtual gym (alternative scenery, hidden in mixed reality so you see your room)
 const env = new THREE.Group();
 scene.add(env);
 {
@@ -81,6 +95,24 @@ scene.add(env);
 }
 const FOG = new THREE.Fog(0x0b0f1a, 8, 22);
 scene.fog = FOG;
+
+/** Show the beach (time of day from the setting / workout), the gym, or nothing in passthrough. */
+function applyScenery() {
+  const preset = resolveScenery(sceneryPref, state.workoutId);
+  const beachOn = !passthrough && preset !== null;
+  beach.group.visible = beachOn;
+  env.visible = !passthrough && !beachOn;
+  if (beachOn) {
+    beach.setPreset(preset);
+    scene.background = beach.background;
+    scene.fog = beach.fog;
+  } else {
+    hemi.color.copy(GYM_LIGHT.sky); hemi.groundColor.copy(GYM_LIGHT.ground); hemi.intensity = GYM_LIGHT.hemiI;
+    sun.color.copy(GYM_LIGHT.sun); sun.intensity = GYM_LIGHT.sunI; sun.position.copy(GYM_LIGHT.sunPos);
+    scene.background = passthrough ? null : BG;
+    scene.fog = passthrough ? null : FOG;
+  }
+}
 
 // ---------------------------------------------------------------- stage (player-relative frame)
 const stage = new THREE.Group();
@@ -786,6 +818,7 @@ function startWorkout(id) {
   pc.active = state.pc;
   document.body.classList.remove('paused');
   state.plan = generateWorkout(id, Date.now() % 100000);
+  applyScenery(); // time of day follows the workout ('beach-auto')
   state.nextEvent = 0;
   state.speedSum = 0; state.speedSamples = 0;
   state.lastRound = null;
@@ -914,6 +947,14 @@ function frame() {
   }
   arenaCoach.group.visible = state.coachOn && state.mode === 'playing';
   if (arenaCoach.group.visible) arenaCoach.update(t);
+  if (beach.group.visible) {
+    let pulse = 0, rest = true;
+    if (state.mode === 'playing' && state.plan && !state.paused) {
+      rest = roundAt(state.plan.rounds, t)?.type !== 'work';
+      if (!rest) pulse = beatPulse(t, state.plan.beat);
+    }
+    beach.update(dt, clock.elapsedTime, { pulse, rest, combo: scorer.combo });
+  }
   updateHead();
   updateGloves(dt);
   if (state.mode === 'menu') tunePad.panel.mesh.visible = renderer.xr.isPresenting === true && (isController(gloves.L.source) || isController(gloves.R.source));
@@ -939,6 +980,7 @@ function frame() {
   pcSetupTick?.();
   renderer.render(scene, camera);
 }
+applyScenery();
 renderer.setAnimationLoop(frame);
 
 // ---------------------------------------------------------------- session handling / DOM
@@ -959,9 +1001,8 @@ async function enterXR(kind) {
   state.demo = false;
   state.pc = false;
   demoGloves.L.visible = demoGloves.R.visible = false;
-  env.visible = kind !== 'ar';
-  scene.background = kind === 'ar' ? null : BG;
-  scene.fog = kind === 'ar' ? null : FOG;
+  passthrough = kind === 'ar';
+  applyScenery();
   await renderer.xr.setSession(session);
   // Meta button (short press) opens the system menu and blurs/hides our session:
   // pause and show the pause menu; the player resumes when ready (no surprise restart).
@@ -984,9 +1025,8 @@ async function enterXR(kind) {
     clearObjects();
     state.mode = 'idle';
     setVisible('idle');
-    scene.background = BG;
-    scene.fog = FOG;
-    env.visible = true;
+    passthrough = false;
+    applyScenery();
     document.body.classList.remove('in-xr');
   });
   document.body.classList.add('in-xr');
@@ -1070,8 +1110,17 @@ function initDom() {
     el.innerHTML = `<input type="radio" name="workout" value="${w.id}" ${w.id === state.workoutId ? 'checked' : ''}>
       <b>${w.name}</b><span>${w.minutes} min · ${w.bpm} BPM · ${w.work}s rounds / ${w.rest}s rest</span>
       <small>Best: ${best}</small>`;
-    el.querySelector('input').addEventListener('change', () => { state.workoutId = w.id; localStorage.setItem('questbox.workout', w.id); });
+    el.querySelector('input').addEventListener('change', () => { state.workoutId = w.id; localStorage.setItem('questbox.workout', w.id); applyScenery(); });
     list.appendChild(el);
+  }
+  const scenery = $('scenery');
+  if (scenery) {
+    scenery.value = sceneryPref;
+    scenery.addEventListener('change', () => {
+      sceneryPref = SCENERIES.includes(scenery.value) ? scenery.value : 'beach-auto';
+      localStorage.setItem('questbox.scenery', sceneryPref);
+      applyScenery();
+    });
   }
   const weight = $('weight');
   weight.value = state.weight;
