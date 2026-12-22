@@ -158,10 +158,22 @@
       </div>
       <div class="row">
         <button id="enter-ar" class="orange">Enter Mixed Reality</button>
-        <button id="enter-vr">Enter VR Gym</button>
+        <button id="enter-vr">Enter VR</button>
         <button id="open-pc" class="orange">Play on PC (Joy-Con / keyboard)</button>
         <button id="demo" class="alt">Watch demo (auto-play)</button>
         <button id="open-learn" class="alt">🥊 Learn the moves (coach)</button>
+      </div>
+      <div class="row">
+        <label class="hint">VR scenery
+          <select id="scenery">
+            <option value="beach-auto">Tropical beach – time of day follows the workout</option>
+            <option value="beach-sunrise">Tropical beach – sunrise</option>
+            <option value="beach-day">Tropical beach – midday</option>
+            <option value="beach-sunset">Tropical beach – sunset</option>
+            <option value="gym">Neon gym (classic)</option>
+          </select>
+        </label>
+        <span class="hint">Mixed Reality always shows your room.</span>
       </div>
       <div class="row"><label class="hint"><input type="checkbox" id="coach-on" checked /> Show shadow-boxing coach during workouts (mirrors each move on the beat)</label></div>
       <div class="row">

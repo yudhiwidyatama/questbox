@@ -141,6 +141,37 @@ A real trainer calls the combo *before* you throw it, so the voice is a planner,
 - **Levels**: Full, Essential or Off. Captions above the coach always show the line, which also covers browsers without speech voices.
 - The backend is `speechSynthesis`. It prefers English natural voices, ducks the music while speaking, and reports the end of each line so the next one can start.
 
+## 7d. Scenery: tropical beach
+
+In VR (and the desktop demo / PC mode) you box on a teak deck on a Bali / Lombok-style beach. Mixed reality still shows your room.
+The neon gym is kept as an option. The setting is stored as `questbox.scenery`:
+
+| Setting | Look |
+|---------|------|
+| `beach-auto` (default) | Time of day follows the workout: Warm-up = sunrise, Cardio Boxing = midday, Knockout HIIT = sunset |
+| `beach-sunrise` / `beach-day` / `beach-sunset` | Fixed time of day |
+| `gym` | The original neon gym |
+
+What's in the scene (`src/beach.js`, all generated in code, no downloaded assets):
+- **Sky**: a shader dome with a horizon-to-zenith gradient, the sun disc and glow, and clouds from a tiling noise texture that drift slowly.
+- **Sea**: a shader on a polar grid (~19k vertices, dense near you). Four travelling waves roll toward the beach and calm down in the shallows.
+  It has Fresnel sky reflection, a sun highlight and glitter path, turquoise shallows and deep blue offshore, foam that rolls up the sand,
+  a waterline that creeps up and down, and haze to the horizon in the sky's own colour (no seam).
+- **Sand**: a ~27k-vertex mesh with ripples, dunes and wet / dry / grassy colours. Shadows of the deck, hut and palms are baked into the
+  vertex colours for the current sun direction, so there are no real-time shadow maps.
+- **Deck**: 4.4 × 6 m of instanced teak planks at floor height (y = 0). It covers the coach's spot 3 m ahead. Inlaid lane lights replace the gym's neon lanes.
+- **Props**: about 60 instanced palms (trunk bend and leaf flutter in the vertex shader), lava rocks at the waterline, shrubs, a bale hut,
+  jukung outrigger boats (two beached, three bobbing at sea), tiki torches, gulls and a volcano with islands on the horizon.
+- **Comfort**: everything within reach is still. Only distant things move (waves, clouds, boats, birds), and palms are kept out of the view
+  toward the targets.
+
+Music reactivity: the deck lane lights, torch flames and sea glitter pulse on every beat during work rounds and calm down in rest rounds.
+The torch flames grow with your combo.
+
+Quest 3 budget: about 15 draw calls for the whole beach, Lambert materials, no shadow maps, and two full-screen shaders (sky and sea).
+The camera far plane is 1000 m so the horizon is not clipped. The terrain maths (`src/beachmath.js`) is pure JS and unit-tested,
+and the sea shader uses the same ground formula (its constants are injected from JS).
+
 ## 8. Tech
 
 * Three.js r170 via import-map (CDN), WebXR `immersive-ar` (passthrough) or `immersive-vr`.

@@ -34,7 +34,11 @@ const MOCK_THREE = `
   ${['Scene', 'Color', 'PerspectiveCamera', 'HemisphereLight', 'DirectionalLight', 'Group', 'Mesh', 'CircleGeometry',
     'MeshStandardMaterial', 'GridHelper', 'CylinderGeometry', 'BoxGeometry', 'MeshBasicMaterial', 'Fog', 'RingGeometry',
     'SphereGeometry', 'TorusGeometry', 'ConeGeometry', 'Clock', 'Vector3', 'CanvasTexture', 'PlaneGeometry', 'Sprite',
-    'SpriteMaterial', 'SkinnedMesh', 'Bone', 'Skeleton', 'Matrix4', 'Quaternion', 'BufferGeometry', 'BufferAttribute', 'PointsMaterial', 'Points', 'SRGBColorSpace', 'MathUtils']
+    'SpriteMaterial', 'SkinnedMesh', 'Bone', 'Skeleton', 'Matrix4', 'Quaternion', 'BufferGeometry', 'BufferAttribute', 'PointsMaterial', 'Points', 'SRGBColorSpace', 'MathUtils',
+    // beach scenery (src/beach.js)
+    'AdditiveBlending', 'BackSide', 'CatmullRomCurve3', 'DataTexture', 'DoubleSide', 'DynamicDrawUsage', 'Euler',
+    'Float32BufferAttribute', 'FrontSide', 'IcosahedronGeometry', 'InstancedBufferAttribute', 'InstancedMesh', 'LinearFilter',
+    'LinearMipmapLinearFilter', 'MeshLambertMaterial', 'RGBAFormat', 'RepeatWrapping', 'ShaderMaterial']
     .map((n) => `export const ${n} = A('${n}');`).join('\n')}
 `;
 
