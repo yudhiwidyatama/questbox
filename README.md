@@ -68,6 +68,19 @@ Before a workout, touch **TUNE** with a controller. Hold guard still, then throw
 
 Trigger and grip are never used for pausing, so a tight fist while punching won't pause the game by accident.
 
+### VR scenery
+
+Pick the place you box in with **VR scenery** on the start page (saved in the browser). Mixed Reality always shows your room.
+
+| Scenery | Look |
+|---|---|
+| Tropical beach (default) | Teak deck on a Bali / Lombok beach. Time of day follows the workout: sunrise, midday, sunset |
+| Rooftop ring | A pro boxing ring on a skyscraper roof above a Jakarta-style city at night. Look follows the workout: Warm-up = dusk, Cardio Boxing = night, Knockout HIIT = rainy night. Or pick one |
+| Neon gym | The original gym |
+
+On the rooftop, the LED strips, par cans and light beams pulse on the beat, the billboards on the towers ahead show your combo, and
+searchlights over the city brighten as your combo grows. See [DESIGN.md](DESIGN.md#7e-scenery-rooftop-ring-city-at-night) for what's in the scene.
+
 ## Play on a PC / laptop (no headset)
 
 Click **Play on PC (Joy-Con / keyboard)** on the start page. The Quest VR/MR modes are unchanged.
@@ -189,6 +202,14 @@ src/coachmodel.js       Coach Kai: procedural character mesh, skin weights, rig,
 tools/render-coach.mjs  preview renderer for the coach (CPU rasterizer → PNG)
 src/coachvoice.js       spoken coach: phrases, combo call-out timing, priorities/cooldowns (pure logic)
 src/xrinput.js          in-VR pause controls: A/B/X/Y edge detection, hold-to-pause hip pad (pure logic)
+src/beach.js            tropical beach scenery (sky, sea, sand, palms, deck, boats)
+src/beachmath.js        beach terrain, time-of-day presets, scenery settings (pure logic)
+src/rooftop.js          rooftop ring scenery: the Rooftop class (looks, per-frame animation)
+src/rooftopkit.js       rooftop helpers: GLSL snippets, merged-geometry builders, truss, canvas textures
+src/rooftopcity.js      rooftop city: night sky, streets with traffic, lit towers, elevated toll roads
+src/rooftopring.js      rooftop within reach: deck, ring, ropes, truss, penthouse, tanks, helipad, cranes, glass
+src/rooftopfx.js        rooftop lights: beat-pulsing LEDs, beams, searchlights, billboards, aircraft, rain
+src/rooftopmath.js      rooftop ring and city layout, night looks, billboard content (pure logic)
 test/                   unit tests, full-workout simulations (VR + synthetic Joy-Con IMU), smoke tests
 ```
 
@@ -216,6 +237,9 @@ npm test
 * `smoke.test.js`: boots `main.js` with mocked Three.js, DOM, audio and speech. It runs a full demo workout (checking the spoken
   round cue, call-outs, rest tip and final summary) and a full PC keyboard workout (100 % expected) through the real game loop, plus pause handling
   and the VR pause menu (pause, 3‑2‑1 resume, restart, quit).
+* `beach.test.js` / `rooftop.test.js`: scenery layout and looks. For the rooftop: ring size and rope heights, the coach and targets inside the
+  ropes, the city on the street grid (no tower on a road or overlapping another), the view straight ahead kept open, billboards at eye level
+  off to the side, and every scenery setting resolving to a look. `smoke.test.js` also builds the rooftop on demand and runs a workout on it.
 * `xrinput.test.js`: pause buttons fire once per press (trigger/grip ignored), and the hip pad needs a deliberate hold.
 
 The Joy-Con tests use simulated sensor data. Thresholds in `GT` (`src/gestures.js`) and `PCW`

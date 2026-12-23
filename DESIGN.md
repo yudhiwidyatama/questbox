@@ -144,7 +144,7 @@ A real trainer calls the combo *before* you throw it, so the voice is a planner,
 ## 7d. Scenery: tropical beach
 
 In VR (and the desktop demo / PC mode) you box on a teak deck on a Bali / Lombok-style beach. Mixed reality still shows your room.
-The neon gym is kept as an option. The setting is stored as `questbox.scenery`:
+The rooftop ring (7e) and the neon gym are kept as options. The setting is stored as `questbox.scenery`:
 
 | Setting | Look |
 |---------|------|
@@ -171,6 +171,48 @@ The torch flames grow with your combo.
 Quest 3 budget: about 15 draw calls for the whole beach, Lambert materials, no shadow maps, and two full-screen shaders (sky and sea).
 The camera far plane is 1000 m so the horizon is not clipped. The terrain maths (`src/beachmath.js`) is pure JS and unit-tested,
 and the sea shader uses the same ground formula (its constants are injected from JS).
+
+## 7e. Scenery: rooftop ring, city at night
+
+A professional ring on the roof of a 150 m tower in a Jakarta-style city. Settings `rooftop-auto` (Warm-up = dusk, Cardio Boxing = night,
+Knockout HIIT = rainy night), `rooftop-dusk`, `rooftop-night` and `rooftop-rain`. It is built the first time it is chosen (`src/rooftop.js`, with
+`rooftopkit.js`, `rooftopcity.js`, `rooftopring.js` and `rooftopfx.js`),
+and the layout, looks and billboard text are pure JS in `src/rooftopmath.js` (unit-tested).
+
+What's in the scene (all generated in code, no downloaded assets):
+- **Ring**: 7.4 m inside the ropes, canvas top at floor height (y = 0) with a centre logo, red / blue / neutral corners, scuff marks and a skirt banner.
+  Four ropes (0.46 / 0.76 / 1.07 / 1.37 m) with a slight sag, rope spacers, chrome corner posts with turnbuckles, corner pads, LED post caps,
+  steps, stools, buckets and a towel on the top rope. Inlaid lane lights replace the gym's neon lanes.
+- **Lighting rig**: a square truss (towers + frame, with real lacing) at 5.2 m, 24 par cans aimed at the ring, line-array speakers, and soft
+  light beams aimed at the corners, sides and back (never across the targets in front).
+- **Roof**: concrete pavers, a glass balustrade on a kerb with a handrail and foot lights, a helipad (markings, green perimeter lights,
+  windsock), a stair penthouse with a lit EXIT sign and an antenna mast with microwave dishes and an aviation light, water tanks on a steel
+  stand with ladders and pipes, HVAC condensers with fans and a cable tray, planters with frangipani trees, benches, a heavy-bag rack,
+  a judges' table with a bell and a TV camera.
+- **City**: ~470 towers (~960 instanced boxes with setback tiers and roof plant rooms) on a 120 m street grid, in five facade styles
+  (glass curtain wall, office, ribbon windows, apartments, plain). One shader draws the windows: per-floor and per-window lighting,
+  warm / cool lights, the odd flickering TV, sky reflections on glass, lit lobbies, LED fins and LED crowns. A supertall with a spire
+  has a crown that pulses with the music. A lower neighbour has a lit rooftop pool you can look down on.
+- **Streets**: one shader for the whole ground: low-rise roofs with lamps, a park with lit paths around a floodlit monument with a golden
+  flame, roads with lane markings, sodium street-lamp pools, and moving head- and tail-lights. Two elevated toll roads (stacked where they
+  cross) on piers, with faster traffic and lit parapets.
+- **Sky**: gradient with city light pollution, stars that twinkle, a moon with maria, clouds lit from below. Aircraft and a helicopter
+  with blinking navigation lights, aviation lights on tall towers, tower cranes that slowly slew, and searchlights sweeping the sky.
+- **Billboards**: two LED screens on towers ahead-left and ahead-right (eye level, ~130 m away): FIGHT!, your combo with the multiplier,
+  BREATHE in rest rounds, and a music equaliser drawn by the shader. Their canvas is half resolution and redraws at most ~3x a second.
+- **Rainy night**: low glowing clouds, closer haze, rain streaks (only outside the ring), and wet surfaces: shinier canvas, pavers and metal,
+  and light reflections smeared along the roads.
+
+Music reactivity: LED strips, par cans, lane lights, light beams, the supertall's crown and the billboards pulse on every beat during
+work rounds and calm down in rest rounds. Searchlights brighten as your combo grows.
+
+Comfort: everything within reach is still. Only distant things move (traffic, cranes, aircraft, clouds, searchlights). The corridor
+straight ahead is kept low so the view opens over the city, the billboards are 25-70° off to the side, and rain never falls inside the ring.
+
+Quest 3 budget: 13 draw calls for the whole rooftop (14 in the rain), ~116k triangles, no shadow maps, no post-processing.
+Measured in a full workout frame with the coach, HUD and targets: 27 draw calls and 160k triangles (the beach: 24 and 373k).
+Window, street and car patterns fade to their average colour when they get smaller than a pixel (`fwidth`), so the distant city doesn't
+shimmer. Fog runs to the horizon colour of the sky, so the city melts into it.
 
 ## 8. Tech
 
