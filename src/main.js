@@ -14,7 +14,9 @@ import { moveForEvent } from './coachpose.js';
 import { VoiceCoach, WorkoutCaller, FEEDBACK, STREAKS, PRIO, estimateDuration } from './coachvoice.js';
 import { ButtonEdges, HoldPad } from './xrinput.js';
 import { Beach } from './beach.js';
-import { SCENERIES, resolveScenery, beatPulse } from './beachmath.js';
+import { SCENERIES, sceneryKind, resolveScenery, beatPulse } from './beachmath.js';
+import { Rooftop } from './rooftop.js';
+import { resolveRooftop } from './rooftopmath.js';
 
 const { SPEED, LOOKAHEAD, DEF_WINDOW, MISS_AFTER } = L;
 const JOYCON_LATENCY = 0.02; // s – typical Bluetooth input delay, subtracted from Joy-Con actions
@@ -54,6 +56,8 @@ scene.add(beach.group);
 let sceneryPref = localStorage.getItem('questbox.scenery') || 'beach-auto';
 if (!SCENERIES.includes(sceneryPref)) sceneryPref = 'beach-auto';
 let passthrough = false; // true while an immersive-ar session runs
+// Rooftop ring above the city at night (alternative scenery). Built on first use to save start-up time and memory.
+let rooftop = null;
 
 // Virtual gym (alternative scenery, hidden in mixed reality so you see your room)
 const env = new THREE.Group();
@@ -96,16 +100,26 @@ scene.add(env);
 const FOG = new THREE.Fog(0x0b0f1a, 8, 22);
 scene.fog = FOG;
 
-/** Show the beach (time of day from the setting / workout), the gym, or nothing in passthrough. */
+/** Show the beach or the rooftop (look from the setting / workout), the gym, or nothing in passthrough. */
 function applyScenery() {
-  const preset = resolveScenery(sceneryPref, state.workoutId);
-  const beachOn = !passthrough && preset !== null;
+  const kind = passthrough ? 'none' : sceneryKind(sceneryPref);
+  const beachOn = kind === 'beach';
+  const roofOn = kind === 'rooftop';
+  if (roofOn && !rooftop) {
+    rooftop = new Rooftop({ hemi, sun });
+    scene.add(rooftop.group);
+  }
   beach.group.visible = beachOn;
-  env.visible = !passthrough && !beachOn;
+  if (rooftop) rooftop.group.visible = roofOn;
+  env.visible = kind === 'gym';
   if (beachOn) {
-    beach.setPreset(preset);
+    beach.setPreset(resolveScenery(sceneryPref, state.workoutId));
     scene.background = beach.background;
     scene.fog = beach.fog;
+  } else if (roofOn) {
+    rooftop.setPreset(resolveRooftop(sceneryPref, state.workoutId));
+    scene.background = rooftop.background;
+    scene.fog = rooftop.fog;
   } else {
     hemi.color.copy(GYM_LIGHT.sky); hemi.groundColor.copy(GYM_LIGHT.ground); hemi.intensity = GYM_LIGHT.hemiI;
     sun.color.copy(GYM_LIGHT.sun); sun.intensity = GYM_LIGHT.sunI; sun.position.copy(GYM_LIGHT.sunPos);
@@ -947,13 +961,16 @@ function frame() {
   }
   arenaCoach.group.visible = state.coachOn && state.mode === 'playing';
   if (arenaCoach.group.visible) arenaCoach.update(t);
-  if (beach.group.visible) {
+  if (beach.group.visible || rooftop?.group.visible) {
     let pulse = 0, rest = true;
-    if (state.mode === 'playing' && state.plan && !state.paused) {
+    const playing = state.mode === 'playing' && !!state.plan && !state.paused;
+    if (playing) {
       rest = roundAt(state.plan.rounds, t)?.type !== 'work';
       if (!rest) pulse = beatPulse(t, state.plan.beat);
     }
-    beach.update(dt, clock.elapsedTime, { pulse, rest, combo: scorer.combo });
+    const music = { pulse, rest, combo: scorer.combo, playing };
+    if (beach.group.visible) beach.update(dt, clock.elapsedTime, music);
+    else rooftop.update(dt, clock.elapsedTime, music);
   }
   updateHead();
   updateGloves(dt);
@@ -1084,7 +1101,7 @@ function exitPlay() {
 
 // expose for automation / debugging
 window.questbox = { state, scorer, startDemo, startPC, startWorkout, showMenu, setPaused, exitPlay, audio, pc, voice,
-  openPauseMenu, resumeFromMenu, pausePads, exitPads, gloves, renderer };
+  openPauseMenu, resumeFromMenu, pausePads, exitPads, gloves, renderer, setScenery, get rooftop() { return rooftop; }, beach };
 
 document.addEventListener('visibilitychange', () => {
   if (state.mode !== 'playing') return;
@@ -1097,6 +1114,13 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
+
+/** Change the VR scenery setting (saved in the browser). */
+function setScenery(value) {
+  sceneryPref = SCENERIES.includes(value) ? value : 'beach-auto';
+  localStorage.setItem('questbox.scenery', sceneryPref);
+  applyScenery();
+}
 
 // DOM wiring
 const $ = (id) => document.getElementById(id);
@@ -1116,11 +1140,7 @@ function initDom() {
   const scenery = $('scenery');
   if (scenery) {
     scenery.value = sceneryPref;
-    scenery.addEventListener('change', () => {
-      sceneryPref = SCENERIES.includes(scenery.value) ? scenery.value : 'beach-auto';
-      localStorage.setItem('questbox.scenery', sceneryPref);
-      applyScenery();
-    });
+    scenery.addEventListener('change', () => setScenery(scenery.value));
   }
   const weight = $('weight');
   weight.value = state.weight;
