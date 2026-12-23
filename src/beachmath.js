@@ -150,12 +150,23 @@ export function presetForWorkout(workoutId) {
   return { warmup: 'sunrise', cardio: 'day', hiit: 'sunset' }[workoutId] || 'sunset';
 }
 
-/** Scenery settings stored in localStorage. 'beach-auto' follows the workout. */
-export const SCENERIES = ['beach-auto', 'beach-sunrise', 'beach-day', 'beach-sunset', 'gym'];
+/**
+ * Scenery settings stored in localStorage. 'beach-auto' / 'rooftop-auto' follow the workout.
+ * The rooftop looks are resolved by resolveRooftop() in rooftopmath.js.
+ */
+export const SCENERIES = ['beach-auto', 'beach-sunrise', 'beach-day', 'beach-sunset',
+  'rooftop-auto', 'rooftop-dusk', 'rooftop-night', 'rooftop-rain', 'gym'];
 
-/** Which preset to show for a scenery setting and workout. Returns null for the gym. */
+/** Which environment a scenery setting shows: 'beach' (default), 'rooftop' or 'gym'. */
+export function sceneryKind(setting) {
+  if (setting === 'gym') return 'gym';
+  if (/^rooftop-/.test(setting || '')) return 'rooftop';
+  return 'beach';
+}
+
+/** Which beach preset to show for a scenery setting and workout. Returns null for the gym and the rooftop. */
 export function resolveScenery(setting, workoutId) {
-  if (setting === 'gym') return null;
+  if (sceneryKind(setting) !== 'beach') return null;
   const fixed = /^beach-(sunrise|day|sunset)$/.exec(setting || '');
   return fixed ? fixed[1] : presetForWorkout(workoutId);
 }

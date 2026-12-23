@@ -38,7 +38,9 @@ const MOCK_THREE = `
     // beach scenery (src/beach.js)
     'AdditiveBlending', 'BackSide', 'CatmullRomCurve3', 'DataTexture', 'DoubleSide', 'DynamicDrawUsage', 'Euler',
     'Float32BufferAttribute', 'FrontSide', 'IcosahedronGeometry', 'InstancedBufferAttribute', 'InstancedMesh', 'LinearFilter',
-    'LinearMipmapLinearFilter', 'MeshLambertMaterial', 'RGBAFormat', 'RepeatWrapping', 'ShaderMaterial']
+    'LinearMipmapLinearFilter', 'MeshLambertMaterial', 'RGBAFormat', 'RepeatWrapping', 'ShaderMaterial',
+    // rooftop scenery (src/rooftop.js)
+    'MeshPhongMaterial', 'LineSegments', 'TubeGeometry', 'Vector2']
     .map((n) => `export const ${n} = A('${n}');`).join('\n')}
 `;
 
@@ -198,4 +200,29 @@ test('pausing in PC mode freezes judging', () => {
   qb.pc.dispatchEvent(new Event('pause'));
   assert.equal(qb.state.paused, false);
   qb.exitPlay();
+});
+
+test('rooftop scenery: built on demand, follows the workout and runs a workout', () => {
+  const qb = globalThis.questbox;
+  qb.exitPlay();
+  assert.equal(qb.rooftop, null, 'rooftop is only built when chosen');
+  qb.setScenery('rooftop-auto');
+  assert.ok(qb.rooftop, 'rooftop built');
+  assert.equal(qb.rooftop.group.visible, true);
+  assert.equal(qb.beach.group.visible, false);
+  assert.equal(localStorage.getItem('questbox.scenery'), 'rooftop-auto');
+  qb.state.workoutId = 'hiit';
+  qb.startDemo();
+  assert.equal(qb.rooftop.presetId, 'rain', 'Knockout HIIT = rainy night');
+  let t = 0;
+  qb.audio.songTime = () => t;
+  qb.audio.stopMusic();
+  for (; t < 40; t += 1 / 30) globalThis.__loop();
+  assert.equal(qb.state.mode, 'playing');
+  qb.exitPlay();
+  qb.setScenery('rooftop-dusk');
+  assert.equal(qb.rooftop.presetId, 'dusk');
+  qb.setScenery('not-a-scenery');
+  assert.equal(qb.rooftop.group.visible, false, 'unknown settings fall back to the beach');
+  assert.equal(qb.beach.group.visible, true);
 });

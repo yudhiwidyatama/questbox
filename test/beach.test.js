@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SEA_LEVEL, SAND_TOP, SHORE_S, sandBase, sandHeight, waterDepth, shoreCoord, PRESETS, presetForWorkout,
-  resolveScenery, SCENERIES, beatPulse, NEAR_PALMS, blocksView, sunDirection, fbm, valueNoise,
+  resolveScenery, SCENERIES, sceneryKind, beatPulse, NEAR_PALMS, blocksView, sunDirection, fbm, valueNoise,
 } from '../src/beachmath.js';
 
 test('the deck area is dry sand just below the floor', () => {
@@ -61,7 +61,8 @@ test('time of day follows the workout and the scenery setting', () => {
   assert.equal(resolveScenery('beach-day', 'hiit'), 'day');
   assert.equal(resolveScenery('gym', 'hiit'), null);
   assert.equal(resolveScenery(undefined, 'cardio'), 'day');
-  for (const s of SCENERIES) assert.ok(s === 'gym' || PRESETS[resolveScenery(s, 'cardio')]);
+  assert.equal(resolveScenery('rooftop-night', 'cardio'), null);
+  for (const s of SCENERIES) assert.ok(sceneryKind(s) !== 'beach' || PRESETS[resolveScenery(s, 'cardio')]);
 });
 
 test('beat pulse peaks on the beat and decays', () => {
