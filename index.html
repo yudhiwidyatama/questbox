@@ -188,10 +188,17 @@
             <option value="off">Off (captions only)</option>
           </select>
         </label>
+        <label class="hint" id="voice-engine-wrap">Voice source
+          <select id="voice-engine">
+            <option value="browser">Browser speech (Web Speech API)</option>
+            <option value="clips">Audio files (recorded, works everywhere)</option>
+          </select>
+        </label>
         <label class="hint">Voice <select id="voice-name"><option value="">Automatic</option></select></label>
         <button id="voice-test" class="alt" style="padding:8px 12px">🔊 Test voice</button>
       </div>
       <p id="voice-status" class="hint"></p>
+      <p id="voice-source-status" class="hint"></p>
       <div id="status"></div>
       <details open>
         <summary>How to play</summary>
@@ -208,5 +215,6 @@
     </div>
   </div>
   <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/voiceui.js"></script>
 </body>
 </html>

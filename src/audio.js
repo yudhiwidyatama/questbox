@@ -1,4 +1,5 @@
 // Procedural workout music + SFX using the Web Audio API (no licensed music needed).
+import { ClipVoice } from './speechclips.js';
 
 export class AudioEngine {
   constructor() {
@@ -13,6 +14,12 @@ export class AudioEngine {
     this.restFn = () => false;
     this._timer = null;
     this._noise = null;
+    // coach voice: 'browser' = Web Speech API, 'clips' = pre-rendered edge-tts mp3 files
+    this.clips = new ClipVoice();
+    this.voiceEnginePref = 'browser';
+    this.xrActive = false;
+    this.voiceName = '';
+    this._speakId = 0;
   }
 
   /** Must be called from a user gesture. */
@@ -32,6 +39,7 @@ export class AudioEngine {
     const data = buf.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     this._noise = buf;
+    this._syncClips();
   }
 
   get now() { return this.ctx ? this.ctx.currentTime : performance.now() / 1000; }
@@ -202,31 +210,72 @@ export class AudioEngine {
     this._click(this.now, 1800);
   }
 
-  // ---- coach voice (Web Speech API speech synthesis) ----
+  // ---- coach voice ----
+  // Two backends: the Web Speech API (speechSynthesis) and pre-rendered mp3 clips (edge-tts, see
+  // speechclips.js). The Meta Quest Browser exposes speechSynthesis but plays nothing, so on a
+  // headset the clips are always used; on a PC the player chooses (setVoiceEngine).
+
+  /** True inside the Meta Quest Browser. */
+  isQuestBrowser() { return /OculusBrowser|Quest/i.test(globalThis.navigator?.userAgent || ''); }
+
+  /** Set by the UI while an immersive (headset) session is running: speechSynthesis can't be trusted there. */
+  setXRActive(on) { this.xrActive = !!on; this._syncClips(); }
+
+  /** Player's choice on a PC: 'browser' (Web Speech API) or 'clips' (audio files). */
+  setVoiceEngine(pref) { this.voiceEnginePref = pref === 'clips' ? 'clips' : 'browser'; this._syncClips(); }
+
+  /** Backend in use right now: 'clips' on headsets, otherwise the player's choice. */
+  get voiceEngine() {
+    return this.isQuestBrowser() || this.xrActive || this.voiceEnginePref === 'clips' ? 'clips' : 'browser';
+  }
+
+  _syncClips() {
+    if (this.voiceEngine !== 'clips') return;
+    this.clips.loadManifest();
+    if (this.ctx) this.clips.preload(this.ctx);
+  }
 
   /** True if the browser exposes speech synthesis (voices may still be missing – see speechVoices()). */
-  get speechSupported() {
+  get browserSpeechSupported() {
     return typeof globalThis.speechSynthesis !== 'undefined' && typeof globalThis.SpeechSynthesisUtterance === 'function';
   }
 
+  /** True if the coach can be heard: browser speech, or the audio-file backend is active. */
+  get speechSupported() { return this.browserSpeechSupported || this.voiceEngine === 'clips'; }
+
   /** English voices first, preferring natural / network voices. */
   speechVoices() {
-    if (!this.speechSupported) return [];
+    if (!this.browserSpeechSupported) return [];
     const all = globalThis.speechSynthesis.getVoices?.() || [];
     const score = (v) => (/^en/i.test(v.lang) ? 10 : 0) + (/natural|neural|google|samantha|aria|jenny|guy/i.test(v.name) ? 3 : 0)
       + (/en[-_]US/i.test(v.lang) ? 1 : 0);
     return [...all].sort((a, b) => score(b) - score(a));
   }
 
-  /** Pick a voice by name ('' = automatic). */
+  /** Pick a voice by name ('' = automatic). Only used by the browser backend. */
   setVoice(name) { this.voiceName = name || ''; }
 
   /**
    * Speak `text`. interrupt=true cuts off the current line. onEnd fires when this line finishes
-   * (or fails). Music is ducked while the coach talks. Returns false if speech is unavailable.
+   * (or fails). Music is ducked while the coach talks. Returns false if nothing can speak it.
+   * With the audio-file backend a line without a clip (e.g. a new call-out whose mp3 has not been
+   * generated yet) falls back to browser speech.
    */
   speak(text, { interrupt = false, rate = 1.1, onEnd = () => {} } = {}) {
-    if (!this.speechSupported) { onEnd(); return false; }
+    const id = ++this._speakId;
+    if (this.voiceEngine === 'clips' && this.ctx) {
+      const done = () => { if (this._speakId === id) this._duck(false); onEnd(); };
+      if (this.clips.play(this.ctx, this.master, text, { rate, onEnd: done })) {
+        this._cancelBrowserSpeech();
+        this._duck(true);
+        return true;
+      }
+    }
+    return this._speakBrowser(text, { interrupt, rate, onEnd }, id);
+  }
+
+  _speakBrowser(text, { interrupt, rate, onEnd }, id) {
+    if (!this.browserSpeechSupported) { onEnd(); return false; }
     try {
       const synth = globalThis.speechSynthesis;
       const u = new globalThis.SpeechSynthesisUtterance(text);
@@ -234,8 +283,9 @@ export class AudioEngine {
       const v = voices.find((x) => x.name === this.voiceName) || voices[0];
       if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
       u.rate = rate; u.pitch = 1.0; u.volume = 1.0;
-      const finish = () => { if (this._utt === u) { this._utt = null; this._duck(false); } onEnd(); };
+      const finish = () => { if (this._utt === u) { this._utt = null; if (this._speakId === id) this._duck(false); } onEnd(); };
       u.onend = finish; u.onerror = finish;
+      this.clips.stop();
       if (interrupt || synth.speaking || synth.pending) synth.cancel();
       this._utt = u; // keep a reference: Chrome may garbage-collect it and never fire onend
       this._duck(true);
@@ -244,7 +294,15 @@ export class AudioEngine {
     } catch { onEnd(); return false; }
   }
 
-  stopSpeech() { try { if (this.speechSupported) globalThis.speechSynthesis.cancel(); } catch { /* ignore */ } this._duck(false); }
+  _cancelBrowserSpeech() {
+    try { if (this.browserSpeechSupported) globalThis.speechSynthesis.cancel(); } catch { /* ignore */ }
+  }
+
+  stopSpeech() {
+    this.clips.stop();
+    this._cancelBrowserSpeech();
+    this._duck(false);
+  }
 
   _duck(on) {
     if (!this.musicGain || !this.ctx) return;

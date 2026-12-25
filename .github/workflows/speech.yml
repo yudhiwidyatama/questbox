@@ -1,0 +1,51 @@
+name: Generate coach speech (edge-tts)
+
+# Renders every line the coach can say to audio/speech/*.mp3 and commits the result.
+# Run manually (Actions tab -> "Generate coach speech" -> Run workflow) or on changes to the coach lines.
+on:
+  workflow_dispatch:
+    inputs:
+      voice:
+        description: edge-tts voice (empty = en-US-GuyNeural)
+        required: false
+        default: ''
+      force:
+        description: Re-render all clips
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - src/coachvoice.js
+      - src/choreography.js
+      - src/speechlines.js
+      - src/coach.js
+      - tools/gen_speech.py
+
+permissions:
+  contents: write
+
+jobs:
+  speech:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -r tools/requirements.txt
+      - name: Build manifest + render mp3 files
+        env:
+          VOICE: ${{ github.event.inputs.voice }}
+          FORCE: ${{ github.event.inputs.force }}
+        run: |
+          node tools/speech-manifest.mjs ${VOICE:+--voice "$VOICE"}
+          python3 tools/gen_speech.py --prune ${VOICE:+--voice "$VOICE"} $([ "$FORCE" = "true" ] && echo --force)
+      - name: Commit audio files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audio/speech
+          git diff --cached --quiet || git commit -m "chore: regenerate coach speech (edge-tts)"
+          git push

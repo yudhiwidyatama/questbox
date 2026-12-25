@@ -6,7 +6,9 @@
   "private": true,
   "scripts": {
     "test": "node --test test/*.test.js",
-    "start": "npx --yes http-server -p 8080 -c-1 ."
+    "start": "npx --yes http-server -p 8080 -c-1 .",
+    "speech:manifest": "node tools/speech-manifest.mjs",
+    "speech": "node tools/speech-manifest.mjs && python3 tools/gen_speech.py --prune"
   },
   "license": "MIT"
 }
