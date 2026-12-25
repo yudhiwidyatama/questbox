@@ -1,0 +1,1326 @@
+{
+ "version": 1,
+ "voice": "en-US-GuyNeural",
+ "clips": [
+  {
+   "id": "again-fdbee2ee",
+   "text": "Again!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "jab-cross-d3c9cf02",
+   "text": "Jab, cross",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "jab-jab-cross-e7b00b8d",
+   "text": "Jab, jab, cross",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "cross-jab-3283756c",
+   "text": "Cross, jab",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "jab-cross-jab-cross-5738b999",
+   "text": "Jab, cross, jab, cross",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "duck-1bbc9bfc",
+   "text": "Duck",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "left-hook-right-hook-34697626",
+   "text": "Left hook, right hook",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "jab-cross-left-hook-fe907166",
+   "text": "Jab, cross, left hook",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "jab-cross-left-hook-cross-8d97961a",
+   "text": "Jab, cross, left hook, cross",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "left-uppercut-right-uppercut-a6489836",
+   "text": "Left uppercut, right uppercut",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "jab-cross-left-uppercut-right-up-fea7cb37",
+   "text": "Jab, cross, left uppercut, right uppercut",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "duck-jab-cross-04066e8f",
+   "text": "Duck, jab, cross",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "slip-left-cross-f76be164",
+   "text": "Slip left, cross",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "slip-right-jab-cffd9736",
+   "text": "Slip right, jab",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "block-cross-left-hook-be5b27a6",
+   "text": "Block, cross, left hook",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "cross-left-hook-cross-4c4d2f6b",
+   "text": "Cross, left hook, cross",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "right-uppercut-left-hook-cross-b90b4157",
+   "text": "Right uppercut, left hook, cross",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "one-two-three-four-five-six-549b627b",
+   "text": "one, two, three, four, five, six",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "one-one-two-three-two-6c45bb63",
+   "text": "one, one, two, three, two",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "left-uppercut-right-uppercut-lef-9b7c46d3",
+   "text": "Left uppercut, right uppercut, left hook, right hook",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "duck-left-hook-right-hook-bffc5301",
+   "text": "Duck, left hook, right hook",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "slip-left-slip-right-jab-cross-717624f7",
+   "text": "Slip left, slip right, jab, cross",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "block-left-uppercut-right-upperc-3f590dfb",
+   "text": "Block, left uppercut, right uppercut",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "jab-cross-duck-cross-cdba8941",
+   "text": "Jab, cross, duck, cross",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "left-hook-right-hook-left-hook-r-083f2ac3",
+   "text": "Left hook, right hook, left hook, right hook",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "cross-left-hook-right-uppercut-l-e18d7211",
+   "text": "Cross, left hook, right uppercut, left hook",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "slip-right-jab-slip-left-cross-332056b7",
+   "text": "Slip right, jab, slip left, cross",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "one-two-one-two-three-four-3f160e73",
+   "text": "one, two, one, two, three, four",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "final-round-give-it-everything-505c9f09",
+   "text": "Final round. Give it everything!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "ten-seconds-push-ba0253a3",
+   "text": "Ten seconds! Push!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "rest-breathe-6f7d3930",
+   "text": "Rest. Breathe.",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "cool-down-great-work-3a177786",
+   "text": "Cool down. Great work.",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "warm-up-round-1-guard-up-797cae52",
+   "text": "Warm-up. Round 1. Guard up!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "round-2-guard-up-b3eaf764",
+   "text": "Round 2. Guard up!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "round-3-guard-up-aa489345",
+   "text": "Round 3. Guard up!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "round-4-guard-up-05f945e2",
+   "text": "Round 4. Guard up!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "cardio-boxing-round-1-guard-up-4a27940e",
+   "text": "Cardio Boxing. Round 1. Guard up!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "round-5-guard-up-a1d0afc3",
+   "text": "Round 5. Guard up!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "round-6-guard-up-38c28258",
+   "text": "Round 6. Guard up!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "round-7-guard-up-0cbc7dd9",
+   "text": "Round 7. Guard up!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "round-8-guard-up-b82d6d36",
+   "text": "Round 8. Guard up!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "knockout-hiit-round-1-guard-up-383072bd",
+   "text": "Knockout HIIT. Round 1. Guard up!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "round-9-guard-up-a843af67",
+   "text": "Round 9. Guard up!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "round-10-guard-up-10908d97",
+   "text": "Round 10. Guard up!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "left-hand-61a00b44",
+   "text": "Left hand!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "right-hand-3eb2afc1",
+   "text": "Right hand!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "faster-snap-it-out-and-back-ddff3158",
+   "text": "Faster! Snap it out and back.",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "that-one-is-a-straight-punch-faa42776",
+   "text": "That one is a straight punch!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "that-s-a-hook-swing-across-3229d9ec",
+   "text": "That's a hook! Swing across.",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "that-s-an-uppercut-punch-up-3ddd0dab",
+   "text": "That's an uppercut! Punch up.",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "guard-up-gloves-to-your-face-2db5d315",
+   "text": "Guard up! Gloves to your face.",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "duck-bend-your-knees-3c83e38d",
+   "text": "Duck! Bend your knees.",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "slip-away-from-the-wall-223538b9",
+   "text": "Slip away from the wall!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "stay-with-me-find-the-beat-0073ba92",
+   "text": "Stay with me. Find the beat.",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "ten-in-a-row-keep-it-going-e74695fa",
+   "text": "Ten in a row! Keep it going!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "twenty-multiplier-up-ba5a63b2",
+   "text": "Twenty! Multiplier up!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "thirty-maximum-power-56663d86",
+   "text": "Thirty! Maximum power!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "fifty-unstoppable-d20509b4",
+   "text": "Fifty! Unstoppable!",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "tip-on-the-jab-snap-the-fist-str-3f957f7f",
+   "text": "Tip: on the jab, snap the fist straight out from your chin, and straight back.",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "tip-keep-your-rear-hand-glued-to-ee96c31c",
+   "text": "Tip: keep your rear hand glued to your face while the other hand punches.",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "tip-on-the-hook-bend-your-elbow--e3189af4",
+   "text": "Tip: on the hook, bend your elbow to ninety degrees and turn your hips.",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "tip-for-the-cross-pivot-your-bac-4a33c766",
+   "text": "Tip: for the cross, pivot your back foot and rotate your shoulders.",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "tip-uppercuts-come-from-your-leg-932a7fe7",
+   "text": "Tip: uppercuts come from your legs. Dip a little, then drive up.",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "tip-keep-your-hands-up-and-bring-6342d658",
+   "text": "Tip: keep your hands up and bring them back fast after every punch.",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "tip-breathe-out-sharply-with-eve-452724b9",
+   "text": "Tip: breathe out sharply with every punch.",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "paused-cba69d5b",
+   "text": "Paused.",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "three-two-one-b3fe96c9",
+   "text": "Three, two, one.",
+   "rate": 1.1,
+   "hot": true
+  },
+  {
+   "id": "hi-i-m-your-coach-jab-cross-left-0e248a00",
+   "text": "Hi, I'm your coach. Jab, cross, left hook!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "hold-your-guard-still-then-throw-b7f955d5",
+   "text": "Hold your guard still. Then throw each punch I show you.",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "left-jab-f161eb50",
+   "text": "Left jab!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "left-hook-6a268e9e",
+   "text": "Left hook!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "left-uppercut-59df5ef3",
+   "text": "Left uppercut!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "right-jab-72468ccf",
+   "text": "Right jab!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "right-hook-3c784237",
+   "text": "Right hook!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "right-uppercut-37aba6c6",
+   "text": "Right uppercut!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-0-percent-accur-c4bc7fd0",
+   "text": "Workout complete. 0 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-1-percent-accur-59812479",
+   "text": "Workout complete. 1 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-2-percent-accur-9ad83336",
+   "text": "Workout complete. 2 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-3-percent-accur-8e780597",
+   "text": "Workout complete. 3 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-4-percent-accur-68439454",
+   "text": "Workout complete. 4 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-5-percent-accur-b8498d1d",
+   "text": "Workout complete. 5 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-6-percent-accur-949bc5ea",
+   "text": "Workout complete. 6 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-7-percent-accur-5034067b",
+   "text": "Workout complete. 7 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-8-percent-accur-d238a3b8",
+   "text": "Workout complete. 8 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-9-percent-accur-ed204a21",
+   "text": "Workout complete. 9 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-10-percent-accu-52dd7d99",
+   "text": "Workout complete. 10 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-11-percent-accu-1ff423f0",
+   "text": "Workout complete. 11 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-12-percent-accu-a80d6e37",
+   "text": "Workout complete. 12 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-13-percent-accu-7a15b9d6",
+   "text": "Workout complete. 13 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-14-percent-accu-ca22f6bd",
+   "text": "Workout complete. 14 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-15-percent-accu-2c74ae74",
+   "text": "Workout complete. 15 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-16-percent-accu-cea3679b",
+   "text": "Workout complete. 16 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-17-percent-accu-72fff78a",
+   "text": "Workout complete. 17 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-18-percent-accu-18a06ac1",
+   "text": "Workout complete. 18 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-19-percent-accu-a1fab3d8",
+   "text": "Workout complete. 19 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-20-percent-accu-eae0a918",
+   "text": "Workout complete. 20 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-21-percent-accu-6b47f401",
+   "text": "Workout complete. 21 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-22-percent-accu-ab7f15de",
+   "text": "Workout complete. 22 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-23-percent-accu-acb8ac9f",
+   "text": "Workout complete. 23 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-24-percent-accu-6ba183dc",
+   "text": "Workout complete. 24 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-25-percent-accu-1c45ce05",
+   "text": "Workout complete. 25 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-26-percent-accu-768d1992",
+   "text": "Workout complete. 26 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-27-percent-accu-5def5063",
+   "text": "Workout complete. 27 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-28-percent-accu-c580d330",
+   "text": "Workout complete. 28 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-29-percent-accu-3692cbd9",
+   "text": "Workout complete. 29 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-30-percent-accu-ee778d7b",
+   "text": "Workout complete. 30 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-31-percent-accu-32df4cea",
+   "text": "Workout complete. 31 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-32-percent-accu-568d141d",
+   "text": "Workout complete. 32 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-33-percent-accu-06871b54",
+   "text": "Workout complete. 33 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-34-percent-accu-2cbb8c97",
+   "text": "Workout complete. 34 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-35-percent-accu-391bba36",
+   "text": "Workout complete. 35 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-36-percent-accu-f7c4ab79",
+   "text": "Workout complete. 36 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-37-percent-accu-630006d0",
+   "text": "Workout complete. 37 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-38-percent-accu-b8e58e03",
+   "text": "Workout complete. 38 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-39-percent-accu-f72187b2",
+   "text": "Workout complete. 39 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-40-percent-accu-50d796f2",
+   "text": "Workout complete. 40 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-41-percent-accu-08d14f43",
+   "text": "Workout complete. 41 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-42-percent-accu-91e5f9bc",
+   "text": "Workout complete. 42 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-43-percent-accu-fbf68865",
+   "text": "Workout complete. 43 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-44-percent-accu-e8afcb3e",
+   "text": "Workout complete. 44 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-45-percent-accu-5e569cff",
+   "text": "Workout complete. 45 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-46-percent-accu-42e8c8f8",
+   "text": "Workout complete. 46 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-47-percent-accu-4a071261",
+   "text": "Workout complete. 47 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-48-percent-accu-2d3d192a",
+   "text": "Workout complete. 48 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-49-percent-accu-deaf40bb",
+   "text": "Workout complete. 49 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-50-percent-accu-ef5f33b5",
+   "text": "Workout complete. 50 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-51-percent-accu-a0f6b94c",
+   "text": "Workout complete. 51 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-52-percent-accu-d8d7e193",
+   "text": "Workout complete. 52 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-53-percent-accu-48f63dc2",
+   "text": "Workout complete. 53 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-54-percent-accu-2c43f971",
+   "text": "Workout complete. 54 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-55-percent-accu-67aa1488",
+   "text": "Workout complete. 55 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-56-percent-accu-aa3420cf",
+   "text": "Workout complete. 56 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-57-percent-accu-19e6cfce",
+   "text": "Workout complete. 57 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-58-percent-accu-3fd2e76d",
+   "text": "Workout complete. 58 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-59-percent-accu-afab9524",
+   "text": "Workout complete. 59 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-60-percent-accu-33ea8174",
+   "text": "Workout complete. 60 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-61-percent-accu-d198c9bd",
+   "text": "Workout complete. 61 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-62-percent-accu-7a75ca8a",
+   "text": "Workout complete. 62 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-63-percent-accu-d6193a9b",
+   "text": "Workout complete. 63 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-64-percent-accu-2769f6f0",
+   "text": "Workout complete. 64 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-65-percent-accu-5a535099",
+   "text": "Workout complete. 65 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-66-percent-accu-818b8cd6",
+   "text": "Workout complete. 66 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-67-percent-accu-af834137",
+   "text": "Workout complete. 67 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-68-percent-accu-de5ca69c",
+   "text": "Workout complete. 68 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-69-percent-accu-6ffe31c5",
+   "text": "Workout complete. 69 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-70-percent-accu-3d3c9b87",
+   "text": "Workout complete. 70 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-71-percent-accu-713e1ae6",
+   "text": "Workout complete. 71 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-72-percent-accu-ab8708a9",
+   "text": "Workout complete. 72 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-73-percent-accu-2cd18b80",
+   "text": "Workout complete. 73 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-74-percent-accu-9edc812b",
+   "text": "Workout complete. 74 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-75-percent-accu-568163da",
+   "text": "Workout complete. 75 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-76-percent-accu-85ee13cd",
+   "text": "Workout complete. 76 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-77-percent-accu-d3a1a584",
+   "text": "Workout complete. 77 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-78-percent-accu-d2140a2f",
+   "text": "Workout complete. 78 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-79-percent-accu-7c580b2e",
+   "text": "Workout complete. 79 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-80-percent-accu-f869de9e",
+   "text": "Workout complete. 80 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-81-percent-accu-e69eeb5f",
+   "text": "Workout complete. 81 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-82-percent-accu-9a84e0d8",
+   "text": "Workout complete. 82 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-83-percent-accu-112a97c1",
+   "text": "Workout complete. 83 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-84-percent-accu-d44c1552",
+   "text": "Workout complete. 84 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-85-percent-accu-01343523",
+   "text": "Workout complete. 85 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-86-percent-accu-cf71009c",
+   "text": "Workout complete. 86 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-87-percent-accu-61128bc5",
+   "text": "Workout complete. 87 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-88-percent-accu-729fe6d6",
+   "text": "Workout complete. 88 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-89-percent-accu-a0979b37",
+   "text": "Workout complete. 89 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-90-percent-accu-3afd0ad1",
+   "text": "Workout complete. 90 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-91-percent-accu-150702e8",
+   "text": "Workout complete. 91 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-92-percent-accu-c328642f",
+   "text": "Workout complete. 92 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-93-percent-accu-6d6c652e",
+   "text": "Workout complete. 93 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-94-percent-accu-dece0895",
+   "text": "Workout complete. 94 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-95-percent-accu-62d489ac",
+   "text": "Workout complete. 95 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-96-percent-accu-f33752f3",
+   "text": "Workout complete. 96 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-97-percent-accu-2623df22",
+   "text": "Workout complete. 97 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-98-percent-accu-9c9b62a9",
+   "text": "Workout complete. 98 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-99-percent-accu-1de5e580",
+   "text": "Workout complete. 99 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "workout-complete-100-percent-acc-918ff739",
+   "text": "Workout complete. 100 percent accuracy. Great job!",
+   "rate": 1.1,
+   "hot": false
+  },
+  {
+   "id": "jab-b91b5ccf",
+   "text": "Jab",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "lead-hand-straight-punch-your-fa-ccf1ea15",
+   "text": "Lead-hand straight punch. Your fastest, most-used punch: measures distance and sets up everything else.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "extend-the-lead-arm-straight-out-10750ceb",
+   "text": "Extend the lead arm straight out from your chin , no loop.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "turn-the-fist-so-the-palm-faces--e330e002",
+   "text": "Turn the fist so the palm faces down at full extension.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "keep-the-elbow-in-line-behind-th-54820932",
+   "text": "Keep the elbow in line behind the fist, not flared out.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "snap-it-straight-back-to-guard-f-d456dcd1",
+   "text": "Snap it straight back to guard , fast out, fast back.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "rear-hand-stays-glued-to-your-fa-a17781ed",
+   "text": "Rear hand stays glued to your face.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "cross-97d5ab7e",
+   "text": "Cross",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "rear-hand-straight-punch-your-po-d797a251",
+   "text": "Rear-hand straight punch , your power shot, usually right after the jab.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "push-off-and-pivot-the-rear-foot-a8387c13",
+   "text": "Push off and pivot the rear foot.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "turn-hips-and-shoulders-so-the-r-b594326e",
+   "text": "Turn hips and shoulders so the rear shoulder comes through.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "punch-in-a-straight-line-palm-tu-df1af00a",
+   "text": "Punch in a straight line, palm turning down at impact.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "don-t-lean-or-lunge-forward-rota-05b95aca",
+   "text": "Don't lean or lunge forward , rotate instead.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "lead-hand-stays-up-the-whole-tim-ec2fae05",
+   "text": "Lead hand stays up the whole time.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "hook-9e67fa29",
+   "text": "Hook",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "a-curved-punch-that-travels-in-a-7dd2ba62",
+   "text": "A curved punch that travels in a short horizontal arc from the side. Left hook sweeps to the right, right hook sweeps to the left.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "elbow-bent-about-90-degrees-rais-3584a1e5",
+   "text": "Elbow bent about 90 degrees, raised to roughly shoulder height.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "pivot-the-foot-on-the-punching-s-4459ca2f",
+   "text": "Pivot the foot on the punching side and rotate the hips , the arm just carries the force.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "keep-the-arc-tight-it-is-not-a-w-f1ed9bc2",
+   "text": "Keep the arc tight , it is not a wide swing, and don't wind up first.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "keep-the-other-hand-home-on-your-1c9613a6",
+   "text": "Keep the other hand home on your face and bring the fist straight back.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "rear-hook-a56464f3",
+   "text": "Rear hook",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "same-as-the-lead-hook-with-the-r-b9dd704f",
+   "text": "Same as the lead hook with the right hand: heavier but slower. In QuestBox the arrow shows the swing direction.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "rotate-the-rear-foot-and-hip-har-3aaaf849",
+   "text": "Rotate the rear foot and hip hard.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "elbow-bent-and-level-with-the-fi-d602b2d2",
+   "text": "Elbow bent and level with the fist.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "recover-to-guard-immediately-47e1479a",
+   "text": "Recover to guard immediately.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "uppercut-88aa3732",
+   "text": "Uppercut",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "a-rising-punch-up-the-middle-you-0f330fe7",
+   "text": "A rising punch up the middle , you already know this one!",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "small-dip-in-the-knees-not-a-bow-e14250b2",
+   "text": "Small dip in the knees, not a bow at the waist.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "drive-up-through-the-legs-with-t-dfb6e06e",
+   "text": "Drive up through the legs with the palm facing you.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "elbow-stays-tight-to-the-ribs-on-d3aedbbd",
+   "text": "Elbow stays tight to the ribs on the way up.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "keep-it-short-and-the-chin-cover-b47a47ec",
+   "text": "Keep it short and the chin covered.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "block-dd9f372b",
+   "text": "Block",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "purple-shield-bring-both-gloves--36079aca",
+   "text": "Purple shield: bring both gloves up in front of your face and hold them still.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "gloves-at-your-forehead-cheeks-e-5d7d4f50",
+   "text": "Gloves at your forehead/cheeks, elbows tucked.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "chin-down-eyes-over-the-gloves-aaa75de1",
+   "text": "Chin down, eyes over the gloves.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "duck-3d8d7887",
+   "text": "Duck",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "red-bar-drop-under-it-by-bending-9fa9dad1",
+   "text": "Red bar: drop under it by bending your knees.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "squat-with-the-legs-keep-your-ba-0405a634",
+   "text": "Squat with the legs , keep your back fairly straight.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "guard-stays-up-while-you-go-down-bc6465e8",
+   "text": "Guard stays up while you go down.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "slip-c49f2f28",
+   "text": "Slip",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "red-wall-move-your-head-to-the-o-bcf30117",
+   "text": "Red wall: move your head to the open side to evade a straight punch.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "shift-your-weight-and-head-sidew-499f28ac",
+   "text": "Shift your weight and head sideways a few centimetres , small and quick.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "keep-your-eyes-forward-and-hands-8d3db027",
+   "text": "Keep your eyes forward and hands up, then come back to centre.",
+   "rate": 1,
+   "hot": false
+  },
+  {
+   "id": "rear-uppercut-ddb2b428",
+   "text": "Rear uppercut",
+   "rate": 1,
+   "hot": false
+  }
+ ]
+}
